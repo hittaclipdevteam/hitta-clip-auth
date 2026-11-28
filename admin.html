@@ -729,6 +729,45 @@
       </div>
      </div>
     </section>
+    <section class="cosmetic-manager" id="directNotifyManager">
+     <div class="topline">
+      <div>
+       <h2>Send notification to specific players</h2>
+       <div class="sub">Pick one or more player accounts. Only those accounts receive this notification (and the optional coins).</div>
+      </div>
+     </div>
+     <form class="row" id="dmSearchForm">
+      <input autocomplete="off" id="dmSearch" maxlength="50" placeholder="Search player username…" type="search"/>
+      <button type="submit">Find player</button>
+     </form>
+     <div aria-live="polite" class="status" id="dmSearchStatus"></div>
+     <div class="catalog-grid" id="dmSearchResults"></div>
+     <h3 style="margin:16px 0 8px">Recipients</h3>
+     <div class="stats" id="dmRecipients"><span class="muted">No players selected yet.</span></div>
+     <form class="cosmetic-form" id="dmForm">
+      <div class="form-grid">
+       <label class="field">Notification title
+        <input id="dmTitle" maxlength="100" placeholder="e.g. About your report" required=""/>
+       </label>
+       <label class="field">Coins to grant each recipient
+        <input id="dmCoins" max="1000000" min="0" required="" step="1" type="number" value="0"/>
+        <span class="dimension">Use 0 for no coins.</span>
+       </label>
+       <label class="field" style="grid-column:1/-1">Message
+        <textarea id="dmMessage" maxlength="4000" placeholder="Write the message these players will see…" required=""></textarea>
+       </label>
+       <label class="field">Optional image
+        <input accept="image/png,image/jpeg,image/webp" id="dmImage" type="file"/>
+        <span class="dimension">PNG, JPG, or WebP · max 4 MB</span>
+       </label>
+      </div>
+      <div class="cosmetic-actions">
+       <button id="dmSendBtn" type="submit">Send to selected players</button>
+       <button class="secondary" id="dmClearBtn" type="button">Clear recipients</button>
+      </div>
+      <div aria-live="polite" class="status" id="dmStatus"></div>
+     </form>
+    </section>
     <div class="notice">
      Administrative changes are applied directly through protected Supabase functions and recorded in the audit log. Double-check the selected player before applying a change.
     </div>
@@ -772,7 +811,10 @@
     uid.className = 'muted';
     uid.textContent = safeText(player.user_id);
     identity.append(username, uid);
-    head.append(identity);
+    const notifyBtn = document.createElement('button');
+    notifyBtn.type = 'button'; notifyBtn.className = 'secondary'; notifyBtn.textContent = 'Send notification';
+    notifyBtn.addEventListener('click', () => window.hittaAddDmRecipient(player.user_id, player.username));
+    head.append(identity, notifyBtn);
 
     const stats = document.createElement('div');
     stats.className = 'stats';
@@ -1932,6 +1974,64 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
     }catch(error){status('broadcastStatus',error.message||'Could not send announcement.',true);}finally{$('broadcastSendBtn').disabled=false;}
   });
   loadAnnouncementHistory();
+
+  // ---- Direct notifications to specific accounts ----
+  const dmRecipients = new Map(); // user_id -> username
+  function renderDmRecipients(){
+    const host=$('dmRecipients'); host.replaceChildren();
+    if(!dmRecipients.size){const s=document.createElement('span');s.className='muted';s.textContent='No players selected yet.';host.append(s);return;}
+    dmRecipients.forEach((name,id)=>{
+      const chip=document.createElement('span');chip.className='stat';chip.style.cssText='display:inline-flex;align-items:center;gap:6px';
+      const label=document.createElement('span');label.textContent=name||id;label.title=id;
+      const x=document.createElement('button');x.type='button';x.className='secondary';x.textContent='✕';x.title='Remove';x.style.cssText='padding:1px 7px;font-size:11px';
+      x.addEventListener('click',()=>{dmRecipients.delete(id);renderDmRecipients();});
+      chip.append(label,x);host.append(chip);
+    });
+  }
+  window.hittaAddDmRecipient=(id,name)=>{
+    if(!id)return;dmRecipients.set(id,name||'Player');renderDmRecipients();
+    status('dmStatus',`${name||'Player'} added as a recipient.`);
+    $('directNotifyManager').scrollIntoView({behavior:'smooth',block:'start'});
+  };
+  $('dmSearchForm').addEventListener('submit',async e=>{
+    e.preventDefault();const q=$('dmSearch').value.trim();
+    if(!q){status('dmSearchStatus','Enter a username to search.',true);return;}
+    status('dmSearchStatus','Searching…');const host=$('dmSearchResults');host.replaceChildren();
+    try{const {data,error}=await sb.rpc('hitta_admin_search_players',{p_search:q});if(error)throw error;
+      if(!data||!data.length){status('dmSearchStatus','No matching players found.',true);return;}
+      data.forEach(p=>{const row=document.createElement('div');row.className='player';const head=document.createElement('div');head.className='player-head';
+        const info=document.createElement('div');const n=document.createElement('div');n.className='username';n.textContent=p.username||'Player';
+        const m=document.createElement('div');m.className='muted';m.textContent=p.user_id;info.append(n,m);
+        const add=document.createElement('button');add.type='button';add.textContent=dmRecipients.has(p.user_id)?'Added':'Add';add.disabled=dmRecipients.has(p.user_id);
+        add.addEventListener('click',()=>{dmRecipients.set(p.user_id,p.username||'Player');renderDmRecipients();add.textContent='Added';add.disabled=true;});
+        head.append(info,add);row.append(head);host.append(row);});
+      status('dmSearchStatus',`${data.length} player(s) found. Click Add to include them.`);
+    }catch(err){status('dmSearchStatus',err.message||'Player search failed.',true);}
+  });
+  $('dmClearBtn').addEventListener('click',()=>{dmRecipients.clear();renderDmRecipients();status('dmStatus','Recipients cleared.');});
+  $('dmForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const ids=[...dmRecipients.keys()],title=$('dmTitle').value.trim(),message=$('dmMessage').value.trim(),coins=Number($('dmCoins').value),file=$('dmImage').files[0];
+    if(!ids.length){status('dmStatus','Add at least one player first.',true);return;}
+    if(!title||!message){status('dmStatus','Enter both a title and a message.',true);return;}
+    if(!Number.isSafeInteger(coins)||coins<0||coins>1000000){status('dmStatus','Coins must be a whole number from 0 to 1,000,000.',true);return;}
+    if(file&&(file.size>4*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))){status('dmStatus','Use a PNG, JPG, or WebP image no larger than 4 MB.',true);return;}
+    const names=[...dmRecipients.values()];
+    const who=names.length<=5?names.join(', '):names.slice(0,5).join(', ')+` and ${names.length-5} more`;
+    if(!(await immersiveConfirm(`Send "${title}" to ${ids.length} player(s): ${who}?${coins>0?`\n\nEach of them will also receive ${coins.toLocaleString()} coins.`:''}`)))return;
+    $('dmSendBtn').disabled=true;status('dmStatus','Sending notification…');
+    try{let imageUrl=null;
+      if(file){const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path='announcements/'+crypto.randomUUID()+'.'+ext;
+        const {error:upErr}=await sb.storage.from('hitta-cosmetics').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});if(upErr)throw upErr;
+        imageUrl=sb.storage.from('hitta-cosmetics').getPublicUrl(path).data.publicUrl;}
+      const {data,error}=await sb.rpc('hitta_admin_send_notification',{p_target_user_ids:ids,p_title:title,p_message:message,p_coin_grant:coins,p_image_url:imageUrl});
+      if(error)throw error;
+      const sent=Number(data?.accounts_notified??ids.length);
+      status('dmStatus',`Sent to ${sent} player(s).${coins>0?` Each received ${coins.toLocaleString()} coins.`:''}`);
+      $('dmForm').reset();$('dmCoins').value='0';dmRecipients.clear();renderDmRecipients();
+    }catch(err){status('dmStatus',err.message||'Could not send notification.',true);}
+    finally{$('dmSendBtn').disabled=false;}
+  });
 
 
   async function initialize() {
