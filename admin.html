@@ -782,13 +782,14 @@
       el.className = 'stat';
       el.textContent = label + ': ' + safeText(value);
       stats.append(el);
+      return el;
     };
     addStat('Coins', player.coins);
     addStat('Level', progression.level ?? 1);
     addStat('XP', progression.xp ?? 0);
     addStat('Prestige', progression.prestige ?? 0);
-    addStat('Skins', Array.isArray(player.owned?.skin) ? player.owned.skin.length : 0);
-    addStat('Pickaxes', Array.isArray(player.owned?.pickaxe) ? player.owned.pickaxe.length : 0);
+    const skinsStat = addStat('Skins', Array.isArray(player.owned?.skin) ? player.owned.skin.length : 0);
+    const pickaxesStat = addStat('Pickaxes', Array.isArray(player.owned?.pickaxe) ? player.owned.pickaxe.length : 0);
 
     card.append(head, stats);
 
@@ -997,31 +998,49 @@
           p_message: msgInput.value.trim() || null
         });
         if (error) throw error;
-        // Refresh ownership immediately after gifting so the dropdown cannot use stale cached data.
-        const { data: freshProfile, error: ownershipError } = await sb
-          .from('player_profiles')
-          .select('owned')
-          .eq('user_id', player.user_id)
-          .maybeSingle();
-        if (!ownershipError && freshProfile && freshProfile.owned) {
-          player.owned = freshProfile.owned;
-        } else {
-          // Gift RPC succeeded; optimistically mark the gift as owned if the profile read is unavailable.
-          player.owned = player.owned && typeof player.owned === 'object' ? { ...player.owned } : {};
-          const ownershipKey = ({ skin: 'skins', pickaxe: 'pickaxes', emote: 'emotes', shoes: 'shoes' })[type] || type;
-          const current = player.owned[ownershipKey] ?? player.owned[type];
-          const ids = Array.isArray(current) ? current.slice() : current && typeof current === 'object' ? Object.keys(current).filter(k => current[k]) : current == null ? [] : [current];
-          if (!ids.some(value => String(value && typeof value === 'object' ? (value.id ?? value.cosmetic_id ?? value.item_id ?? value.cosmeticId ?? '') : value) === String(id))) ids.push(id);
-          player.owned[ownershipKey] = ids;
-        }
-        fillGiftItems();
-        updateGiftSelectionState();
-        statusText(statusEl, 'Gift sent. Ownership updated immediately.');
+        // Pull the latest ownership from the database (picks up anything else that changed)...
+        try {
+          const { data: freshProfile, error: ownershipError } = await sb
+            .from('player_profiles')
+            .select('owned')
+            .eq('user_id', player.user_id)
+            .maybeSingle();
+          if (!ownershipError && freshProfile && freshProfile.owned && typeof freshProfile.owned === 'object') {
+            player.owned = freshProfile.owned;
+          }
+        } catch (_) { /* fall through to the local update below */ }
+        // ...then always mark the gifted item as owned locally. The gift RPC succeeded, so the
+        // dropdown must show it as owned right away even if the profile row hasn't caught up yet.
+        markOwnedLocally(type, id);
+        refreshOwnershipViews();
+        statusText(statusEl, `Gift sent. ${player.username || 'The player'} now shows as owning this ${type}.`);
         msgInput.value = '';
       } catch (error) {
         statusText(statusEl, error.message || 'Could not send gift.', true);
-      } finally { btn.disabled = false; }
+        btn.disabled = false;
+      }
     });
+    function markOwnedLocally(type, id) {
+      if (playerAlreadyOwnGift(type, id)) return;
+      player.owned = player.owned && typeof player.owned === 'object' ? { ...player.owned } : {};
+      const aliases = { skin: ['skin', 'skins'], pickaxe: ['pickaxe', 'pickaxes'], emote: ['emote', 'emotes'], shoes: ['shoes', 'shoe'] }[type] || [type];
+      // Write to whichever key this profile already uses, otherwise the singular type key.
+      const key = aliases.find(k => player.owned[k] != null) || type;
+      const current = player.owned[key];
+      if (current && typeof current === 'object' && !Array.isArray(current)) {
+        player.owned[key] = { ...current, [id]: true };
+      } else {
+        const ids = Array.isArray(current) ? current.slice() : current == null ? [] : [current];
+        ids.push(id);
+        player.owned[key] = ids;
+      }
+    }
+    function refreshOwnershipViews() {
+      fillGiftItems();          // gift dropdown: item now tagged OWNED and disabled
+      fillItems();              // manage-cosmetics dropdown: OWNED tags refresh too
+      skinsStat.textContent = 'Skins: ' + giftOwnedIds('skin').size;
+      pickaxesStat.textContent = 'Pickaxes: ' + giftOwnedIds('pickaxe').size;
+    }
     updateGiftSelectionState();
     card.append(giftBox);
 
@@ -1032,8 +1051,10 @@
     function fillItems() {
       const type = typeSelect.value, q = itemSearch.value.trim().toLowerCase();
       const items = catalogItems.filter(i => (i.type==='skin'||i.type==='pickaxe'||i.type==='emote'||i.type==='shoes') && (type==='all'||i.type===type) && (!q || [i.name,i.id,i.type,i.rarity,i.description].some(v => String(v||'').toLowerCase().includes(q))));
+      const previousItem = itemSelect.value;
       itemSelect.replaceChildren();
-      items.forEach(i => { const o=document.createElement('option'); o.value=i.type+':'+i.id; o.textContent=`${i.name} · ${i.type} · ${i.rarity}${i.active===false?' (disabled)':''}`; itemSelect.append(o); });
+      items.forEach(i => { const o=document.createElement('option'); o.value=i.type+':'+i.id; o.textContent=`${i.name} · ${i.type} · ${i.rarity}${i.active===false?' (disabled)':''}${playerAlreadyOwnGift(i.type,i.id)?' · OWNED':''}`; itemSelect.append(o); });
+      if (items.some(i => i.type+':'+i.id === previousItem)) itemSelect.value = previousItem;
       if (!items.length) { const o=document.createElement('option'); o.value=''; o.disabled=true; o.selected=true; o.textContent='No matching cosmetics'; itemSelect.append(o); }
       itemCount.textContent = `${items.length} match${items.length===1?'':'es'}`;
     }
