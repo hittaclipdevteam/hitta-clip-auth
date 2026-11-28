@@ -6,6 +6,8 @@
   <title>
    HITTA CLIP — Admin
   </title>
+  <link rel="icon" type="image/png" href="icon.png"/>
+  <link rel="apple-touch-icon" href="icon.png"/>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
   </script>
   <style>
@@ -197,7 +199,9 @@
  <body>
   <main class="wrap">
    <header>
-    <div>
+    <div style="display:flex;align-items:center;gap:12px">
+     <img src="icon.png" alt="HITTA CLIP logo" style="height:44px;width:auto;display:block;border-radius:8px" onerror="this.remove()"/>
+     <div>
      <div class="brand">
       HITTA
       <span>
@@ -206,6 +210,7 @@
      </div>
      <div class="sub">
       Private administration
+     </div>
      </div>
     </div>
     <button class="secondary hidden" id="signOutBtn">
