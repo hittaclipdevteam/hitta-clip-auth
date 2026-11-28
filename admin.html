@@ -1060,6 +1060,10 @@
         // dropdown must show it as owned right away even if the profile row hasn't caught up yet.
         markOwnedLocally(type, id);
         refreshOwnershipViews();
+        // Jump to the first cosmetic they don't own yet, so the next gift is one click away.
+        const firstAvailable = [...giftSelect.options].find(o => !o.disabled && o.value);
+        if (firstAvailable) giftSelect.value = firstAvailable.value;
+        updateGiftSelectionState();
         statusText(statusEl, `Gift sent. ${player.username || 'The player'} now shows as owning this ${type}.`);
         msgInput.value = '';
       } catch (error) {
