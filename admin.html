@@ -1983,6 +1983,9 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
   // ---- Direct notifications to specific accounts ----
   const dmRecipients = new Map(); // user_id -> username
   function renderDmRecipients(){
+    // Keep the search-result Add buttons in sync with the recipient list.
+    document.querySelectorAll('#dmSearchResults button[data-dm-id]').forEach(b=>{const on=dmRecipients.has(b.dataset.dmId);b.textContent=on?'Added':'Add';b.disabled=on;});
+    $('dmClearBtn').disabled=!dmRecipients.size;
     const host=$('dmRecipients'); host.replaceChildren();
     if(!dmRecipients.size){const s=document.createElement('span');s.className='muted';s.textContent='No players selected yet.';host.append(s);return;}
     dmRecipients.forEach((name,id)=>{
@@ -2007,13 +2010,18 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
       data.forEach(p=>{const row=document.createElement('div');row.className='player';const head=document.createElement('div');head.className='player-head';
         const info=document.createElement('div');const n=document.createElement('div');n.className='username';n.textContent=p.username||'Player';
         const m=document.createElement('div');m.className='muted';m.textContent=p.user_id;info.append(n,m);
-        const add=document.createElement('button');add.type='button';add.textContent=dmRecipients.has(p.user_id)?'Added':'Add';add.disabled=dmRecipients.has(p.user_id);
+        const add=document.createElement('button');add.type='button';add.dataset.dmId=p.user_id;add.textContent=dmRecipients.has(p.user_id)?'Added':'Add';add.disabled=dmRecipients.has(p.user_id);
         add.addEventListener('click',()=>{dmRecipients.set(p.user_id,p.username||'Player');renderDmRecipients();add.textContent='Added';add.disabled=true;});
         head.append(info,add);row.append(head);host.append(row);});
       status('dmSearchStatus',`${data.length} player(s) found. Click Add to include them.`);
     }catch(err){status('dmSearchStatus',err.message||'Player search failed.',true);}
   });
-  $('dmClearBtn').addEventListener('click',()=>{dmRecipients.clear();renderDmRecipients();status('dmStatus','Recipients cleared.');});
+  $('dmClearBtn').addEventListener('click',()=>{
+    const n=dmRecipients.size;
+    dmRecipients.clear();renderDmRecipients();
+    status('dmStatus',n?`Cleared ${n} recipient(s).`:'There were no recipients to clear.');
+  });
+  renderDmRecipients();
   $('dmForm').addEventListener('submit',async e=>{
     e.preventDefault();
     const ids=[...dmRecipients.keys()],title=$('dmTitle').value.trim(),message=$('dmMessage').value.trim(),coins=Number($('dmCoins').value),file=$('dmImage').files[0];
