@@ -4,7 +4,7 @@
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1" name="viewport"/>
   <title>
-   HITTA CLIP — Admin
+   HITTA CLIP — Admin (Roblox)
   </title>
   <link rel="icon" type="image/png" href="icon.png"/>
   <link rel="apple-touch-icon" href="icon.png"/>
@@ -247,7 +247,7 @@
     <div class="topline">
      <div>
       <h1>
-       Player management
+       Player management (Roblox)
       </h1>
       <div class="sub" id="signedInAs">
       </div>
@@ -260,7 +260,7 @@
      Search player accounts
     </h2>
     <form class="row" id="searchForm">
-     <input autocomplete="off" id="searchInput" maxlength="50" placeholder="Enter a player username…" type="search"/>
+     <input autocomplete="off" id="searchInput" maxlength="50" placeholder="Start of a Roblox username…" type="search"/>
      <button id="searchBtn" type="submit">
       Search
      </button>
@@ -540,9 +540,9 @@
        </label>
        <label class="field">
         Emote PNG/SVG — 1280 × 1280 px
-        <input accept="image/png,image/svg+xml" class="file-input" id="emoteFile" required="" type="file"/>
+        <input accept="image/png,image/svg+xml,image/gif" class="file-input" id="emoteFile" required="" type="file"/>
         <span class="dimension">
-         Upload 128 × 128 px or draw at 1280 × 1280 px (downsized with sharpening). Transparent background recommended.
+         Upload 128 × 128 px or draw at 1280 × 1280 px. Transparent background recommended. A GIF (any size, up to 30 seconds) makes an animated emote.
         </span>
        </label>
       </div>
@@ -785,12 +785,164 @@
    (() => {
   const SUPABASE_URL = 'https://jsvwlikgojpdpnwdphei.supabase.co';
   const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_poJvxl5_FanNyGe2bA7J7g_-tK75X8F';
-  const REDIRECT_URL = 'https://hittaclipdevteam.github.io/hitta-clip-auth/admin.html';
+  const REDIRECT_URL = location.origin + location.pathname;
 
   const $ = (id) => document.getElementById(id);
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
   });
+  const sb = robloxBackend(supabaseClient, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+  // ---- Roblox backend: answers the same calls the page already makes ----
+  function robloxBackend(client, url, publishableKey) {
+    async function call(action, params) {
+      try {
+        const { data: signedIn } = await client.auth.getSession();
+        const token = signedIn?.session?.access_token;
+        if (!token) return { data: null, error: { message: 'Sign in again.' } };
+        const res = await fetch(url + '/functions/v1/hitta-roblox-admin', {
+          method: 'POST',
+          headers: { authorization: 'Bearer ' + token, apikey: publishableKey, 'content-type': 'application/json' },
+          body: JSON.stringify({ action, params: params || {} })
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body.error) return { data: null, error: { message: body.error || body.message || ('The admin server answered ' + res.status + '. Is the function deployed?') } };
+        return { data: body.data, error: null };
+      } catch (e) {
+        return { data: null, error: { message: 'Could not reach the admin server. Is the function deployed? (' + (e.message || e) + ')' } };
+      }
+    }
+
+    function query(table) {
+      const filters = [];
+      let single = false;
+      const run = async () => {
+        if (table === 'player_profiles') {
+          const id = filters.find(f => f[0] === 'user_id')?.[1];
+          return call('player_owned', { p_target_user_id: id });
+        }
+        const { data, error } = await call('catalog_list');
+        if (error) return { data: null, error };
+        const rows = data.filter(r => filters.every(([k, v]) => String(r[k]) === String(v)))
+          .sort((a, b) => a.price - b.price || String(a.name).localeCompare(String(b.name)));
+        return { data: single ? (rows[0] || null) : rows, error: null };
+      };
+      const builder = {
+        select: () => builder,
+        order: () => builder,
+        eq: (key, value) => { filters.push([key, value]); return builder; },
+        maybeSingle: () => { single = true; return run(); },
+        insert: item => call('catalog_insert', { item }),
+        then: (yes, no) => run().then(yes, no)
+      };
+      return builder;
+    }
+
+    const uploaded = new Map();
+    return {
+      auth: client.auth,
+      rpc: (name, params) => call(name, params),
+      from: table => table === 'admin_users' ? client.from(table) : query(table),
+      storage: {
+        from: () => ({
+          upload: async (path, file) => {
+            try {
+              const png = await toPng(file);
+              const { data, error } = await call('upload_image', { name: path.split('/').pop().replace(/\.\w+$/, ''), data: await base64(png.blob) });
+              if (error) return { error };
+              const anim = file.hittaAnim ? `/${file.hittaAnim.frames}-${file.hittaAnim.cols}-${file.hittaAnim.fps}` : '';
+              uploaded.set(path, `rbx://${data.asset}/${png.w}x${png.h}${anim}`);
+              return { error: null };
+            } catch (e) { return { error: e }; }
+          },
+          getPublicUrl: path => ({ data: { publicUrl: uploaded.get(path) } })
+        })
+      }
+    };
+  }
+
+  function base64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = () => reject(new Error('Could not read the picture.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+  const canvasBlob = canvas => new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('Could not convert the picture.')), 'image/png'));
+  function loadImage(blob) {
+    return new Promise((resolve, reject) => {
+      const img = new Image(), link = URL.createObjectURL(blob);
+      img.onload = () => { URL.revokeObjectURL(link); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(link); reject(new Error('Could not open the picture.')); };
+      img.src = link;
+    });
+  }
+  // Roblox takes PNG, up to 1024 px: SVGs are drawn at 10x, and anything larger is shrunk
+  async function toPng(file) {
+    const img = await loadImage(file);
+    let w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) throw new Error('The picture has no size.');
+    const svg = file.type === 'image/svg+xml';
+    if (svg) { w *= 10; h *= 10; }
+    const k = Math.min(1, 1024 / Math.max(w, h));
+    w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+    if (file.type === 'image/png' && k === 1) return { blob: file, w, h };
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, w, h);
+    return { blob: await canvasBlob(canvas), w, h };
+  }
+
+  // Roblox has no GIFs, so the frames are laid out on one picture (up to 64) and the game flips through them
+  async function gifToSheet(file) {
+    if (!window.ImageDecoder) throw new Error('This browser cannot read GIFs. Use Chrome or Edge.');
+    if (file.size > 10 * 1024 * 1024) throw new Error('Use a GIF no larger than 10 MB.');
+    const decoder = new ImageDecoder({ data: await file.arrayBuffer(), type: 'image/gif' });
+    await decoder.tracks.ready;
+    await decoder.completed;
+    const count = decoder.tracks.selectedTrack.frameCount;
+    if (count > 600) throw new Error('That GIF has too many frames (600 at most).');
+    const frames = [];
+    let total = 0;
+    for (let i = 0; i < count; i++) {
+      const { image } = await decoder.decode({ frameIndex: i });
+      frames.push({ image, start: total });
+      total += (image.duration || 100000) / 1e6;
+    }
+    try {
+      if (total > 30) throw new Error('Use a GIF no longer than 30 seconds.');
+      let n = 1, fps = 0;
+      if (count > 1) {
+        fps = Math.min(20, Math.max(1, Math.round(count / total)));
+        n = Math.max(2, Math.round(total * fps));
+        if (n > 64) { n = 64; fps = n / total; }
+      }
+      const cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+      const cell = Math.min(512, Math.floor(1024 / cols));
+      const canvas = document.createElement('canvas');
+      canvas.width = cols * cell; canvas.height = rows * cell;
+      const g = canvas.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      for (let i = 0; i < n; i++) {
+        const at = n > 1 ? i / fps : 0;
+        let frame = frames[0].image;
+        for (const f of frames) if (f.start <= at + 1e-4) frame = f.image;
+        const k = Math.min(cell / frame.displayWidth, cell / frame.displayHeight);
+        const w = frame.displayWidth * k, h = frame.displayHeight * k;
+        g.drawImage(frame, (i % cols) * cell + (cell - w) / 2, Math.floor(i / cols) * cell + (cell - h) / 2, w, h);
+      }
+      const out = new File([await canvasBlob(canvas)], file.name.replace(/\.[^.]+$/, '') + '.png', { type: 'image/png' });
+      if (n > 1) out.hittaAnim = { frames: n, cols, fps: Math.round(fps * 1000) / 1000 };
+      return out;
+    } finally {
+      frames.forEach(f => f.image.close());
+      decoder.close();
+    }
+  }
+
 
   function show(id) { $(id).classList.remove('hidden'); }
   function hide(id) { $(id).classList.add('hidden'); }
@@ -838,47 +990,9 @@
     const skinsStat = addStat('Skins', Array.isArray(player.owned?.skin) ? player.owned.skin.length : 0);
     const pickaxesStat = addStat('Pickaxes', Array.isArray(player.owned?.pickaxe) ? player.owned.pickaxe.length : 0);
 
-    card.append(head, stats);
+    if (player.pending) addStat('Changes waiting for the game', player.pending);
 
-    const usernameBox = document.createElement('section');
-    usernameBox.className = 'editbox username-admin-box';
-    usernameBox.innerHTML = `
-      <strong>Manage username</strong>
-      <div class="sub">Override this player's username immediately, or unlock their next normal 14-day username change.</div>
-      <div class="editgrid">
-        <label>New username (admin override)<input class="adminUsernameInput" type="text" maxlength="24" value=""></label>
-      </div>
-      <div class="actions">
-        <button type="button" class="overrideUsernameBtn">Override username</button>
-        <button type="button" class="unlockUsernameBtn secondary">Unlock name change</button>
-      </div>
-      <div class="status usernameAdminStatus" aria-live="polite"></div>`;
-    usernameBox.querySelector('.adminUsernameInput').value = player.username || '';
-    card.append(usernameBox);
-    const usernameInput = usernameBox.querySelector('.adminUsernameInput');
-    const usernameStatus = usernameBox.querySelector('.usernameAdminStatus');
-    usernameBox.querySelector('.overrideUsernameBtn').addEventListener('click', async () => {
-      const nextName = usernameInput.value.trim();
-      if (!nextName || nextName.length > 24) return statusText(usernameStatus, 'Enter a username between 1 and 24 characters.', true);
-      if (!(await immersiveConfirm(`Override ${player.username || 'this player'}'s username to "${nextName}"? This takes effect immediately and starts a new 14-day cooldown.`))) return;
-      const button = usernameBox.querySelector('.overrideUsernameBtn'); button.disabled = true;
-      try {
-        const { data, error } = await sb.rpc('hitta_admin_override_username', { p_target_user_id: player.user_id, p_username: nextName });
-        if (error) throw error;
-        await refreshSearch(player.user_id, `Username changed to ${data?.username || nextName}. A new 14-day cooldown has started.`);
-      } catch (error) { statusText(usernameStatus, error.message || 'Could not override username.', true); }
-      finally { button.disabled = false; }
-    });
-    usernameBox.querySelector('.unlockUsernameBtn').addEventListener('click', async () => {
-      if (!(await immersiveConfirm(`Unlock an immediate username change for ${player.username || 'this player'}? They can choose a new name without waiting for the 14-day cooldown.`))) return;
-      const button = usernameBox.querySelector('.unlockUsernameBtn'); button.disabled = true;
-      try {
-        const { error } = await sb.rpc('hitta_admin_unlock_username_change', { p_target_user_id: player.user_id });
-        if (error) throw error;
-        statusText(usernameStatus, 'Immediate username change unlocked. The player can now change their name.');
-      } catch (error) { statusText(usernameStatus, error.message || 'Could not unlock username change.', true); }
-      finally { button.disabled = false; }
-    });
+    card.append(head, stats);
 
     const controls = document.createElement('section');
     controls.className = 'editbox';
@@ -903,27 +1017,6 @@
           <button type="button" class="unlockBtn">Unlock cosmetic</button>
           <button type="button" class="removeItemBtn danger">Remove cosmetic</button>
         </div>
-      </div>
-      <div class="editbox clan-tag-override-box">
-        <strong>Manage clan tag (admin override)</strong>
-        <div class="sub">Set a player's clan tag and color directly. Admin overrides bypass the normal clan-tag character limit and color unlock requirements.</div>
-        <div class="clan-override-preview"><span>Currently in game:</span><span class="adminClanCurrent"></span><span class="muted adminClanCurrentNote"></span></div>
-        <div class="editgrid">
-          <label>Clan tag text<input class="adminClanTagInput" type="text" value="" placeholder="Enter clan tag (no character limit)"></label>
-          <label>Clan tag color<select class="adminClanTagColor"></select></label>
-        </div>
-        <div class="clan-override-color-row" style="margin-top:10px;display:none">
-          <label style="display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px">Custom HEX color<input class="adminClanTagHex" type="color" value="#ffffff" title="Custom color"></label>
-          <span class="muted">Choose a custom color.</span>
-        </div>
-        <div class="clan-override-preview"><span>Preview:</span><span class="tag-preview adminClanTagPreview">CLAN</span></div>
-        <div class="actions"><button type="button" class="saveClanTagOverrideBtn">Save clan tag</button><button type="button" class="resetClanTagOverrideBtn secondary">Reset override</button></div>
-        <div class="status clanTagOverrideStatus" aria-live="polite"></div>
-      </div>
-      <div class="editbox clan-admin-box">
-        <strong>Manage clan tag color unlocks</strong>
-        <div class="sub">Grant or revoke individual color styles for this player. White is always unlocked.</div>
-        <div class="clanAdminGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px"></div>
       </div>
       <div class="editbox">
         <strong>Manage progression</strong>
@@ -1115,112 +1208,6 @@
     fillItems();
 
     const editStatus = controls.querySelector('.editStatus');
-    const clanStyles = [
-      ['white','White'],['red','Red'],['orange','Orange'],['yellow','Yellow'],['green','Green'],['blue','Blue'],['purple','Purple'],['pink','Pink'],['brown','Brown'],['black','Black'],['grey','Grey'],['rainbow_white','Rainbow White'],['rainbow_black','Rainbow Black'],['color_wave','Color Wave'],['overclock','Overclock'],['numbers','Numbers'],['hacker','Hacker'],['rainbow_hacker','Rainbow Hacker']
-    ];
-    if(!document.getElementById('hittaGameClanCss')){const st=document.createElement('style');st.id='hittaGameClanCss';st.textContent=`
-    @keyframes hittaRainbowFlow{0%{background-position:0% 50%}100%{background-position:400% 50%}}
-    @keyframes hittaSmoothRainbow{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
-    .clanRainbowGlow{animation:hittaSmoothRainbow 4s linear infinite;text-shadow:0 0 3px #fff,0 0 7px #ff3030,0 0 13px #ff8c00,0 0 19px #00e5ff,0 0 26px #b000ff}
-    .clanColorWave{background:linear-gradient(90deg,#ff4545,#ffb347,#fff34d,#4be078,#4aa3ff,#b58aff,#ff82c8,#ff4545);background-size:400% 100%;background-repeat:repeat;color:transparent!important;-webkit-text-fill-color:transparent;background-clip:text;-webkit-background-clip:text;animation:hittaRainbowFlow 8s linear infinite;text-shadow:none!important;filter:drop-shadow(0 0 4px rgba(255,255,255,.35)) drop-shadow(0 0 8px rgba(255,130,200,.3))}
-    .clan-black{color:#000!important;text-shadow:none!important}
-    .clan-black-rb{color:#000!important}
-    .clan-stroke{-webkit-text-stroke:.045em currentColor;paint-order:stroke fill}
-    .clanColorWave.clan-stroke{-webkit-text-stroke:.045em transparent}
-    .clan-override-preview .tag-preview,.adminClanCurrent{display:inline-block;font-weight:800;white-space:pre}`;document.head.append(st);}
-    const GAME_CLAN_COLORS={white:'#ffffff',red:'#ff4545',orange:'#ff9638',yellow:'#ffe34d',green:'#4be078',blue:'#4aa3ff',purple:'#b58aff',pink:'#ff82c8',brown:'#a87950',black:'#000000',grey:'#aeb5c0',rainbow_white:'#ffffff',rainbow_black:'#000000',color_wave:'#ffffff',overclock:'#ffffff',radiant:'#ffffff',numbers:'#000000',hacker:'#000000',rainbow_hacker:'#ffffff'};
-
-const FX_CLAN_IDS=['overclock','hacker','numbers','rainbow_hacker'];
-const normClanStyle=id=>id==='radiant'?'overclock':id; // 'radiant' is Overclock's former ID
-function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1';return s+s;}
-    const paintClanTag=(el,label,style,hex)=>{
-      style=normClanStyle(style);
-      el.classList.remove('clanRainbowGlow','clanColorWave','clan-black','clan-black-rb','clan-fx','clan-fx-radiant','clan-fx-overclock','clan-fx-hacker','clan-fx-numbers','clan-fx-rainbow_hacker');el.removeAttribute('data-digits');el.classList.add('clan-stroke');
-      el.textContent=label;
-      el.style.color=style==='custom_hex'||style==='custom'?(/^#[0-9a-f]{6}$/i.test(hex||'')?hex:'#ffffff'):(GAME_CLAN_COLORS[style]||'#ffffff');
-      if(FX_CLAN_IDS.includes(style)){el.classList.add('clan-fx','clan-fx-'+style);el.dataset.digits=clanFxDigits(20);el.style.textShadow='';}
-      else if(style==='color_wave'){el.classList.add('clanColorWave');el.style.color='';}
-      else if(style==='rainbow_white'||style==='rainbow_black'){el.classList.add('clanRainbowGlow');if(style==='rainbow_black')el.classList.add('clan-black-rb');}
-      else if(style==='black')el.classList.add('clan-black');
-    };
-    const clanTagBox=controls.querySelector('.clan-tag-override-box');
-    const clanTagInput=clanTagBox.querySelector('.adminClanTagInput'),clanTagColor=clanTagBox.querySelector('.adminClanTagColor'),clanTagHex=clanTagBox.querySelector('.adminClanTagHex'),clanTagHexRow=clanTagBox.querySelector('.clan-override-color-row'),clanTagPreview=clanTagBox.querySelector('.adminClanTagPreview'),clanTagStatus=clanTagBox.querySelector('.clanTagOverrideStatus'),currentEl=clanTagBox.querySelector('.adminClanCurrent'),currentNote=clanTagBox.querySelector('.adminClanCurrentNote');
-    clanStyles.forEach(([id,label])=>{const o=document.createElement('option');o.value=id;o.textContent=label;clanTagColor.append(o);});
-    const customOption=document.createElement('option');customOption.value='custom';customOption.textContent='Custom HEX';clanTagColor.append(customOption);
-    const showCurrent=(override,mine)=>{
-      const o=override&&typeof override==='object'&&String(override.text||'').trim()?override:null,t=o||mine||{};
-      paintClanTag(currentEl,t.text?'['+t.text+']':'(no clan tag)',t.text?(t.style||'white'):'white',t.color);
-      if(!t.text)currentEl.style.color='#9aa5b5';
-      currentNote.textContent=o?'admin override':(t.text?"player's own tag":'');
-    };
-    const refreshPreview=()=>{
-      clanTagHexRow.style.display=clanTagColor.value==='custom'?'flex':'none';
-      paintClanTag(clanTagPreview,'['+(clanTagInput.value||'CLAN')+']',clanTagColor.value,clanTagHex.value);
-    };
-    let dirty=false;
-    const mine0=player.equipped?.clanTag||player.clanTag||null;
-    const over0=player.admin_clan_tag_override!==undefined?player.admin_clan_tag_override:(clanTagOverrideCache.get(player.user_id)??null);
-    showCurrent(over0,mine0);
-    const seed=over0&&over0.text?over0:(mine0||{});
-    clanTagInput.value=safeText(seed.text||'');
-    clanTagColor.value=seed.style==='custom_hex'?'custom':(clanStyles.some(([id])=>id===normClanStyle(seed.style))?normClanStyle(seed.style):'white');
-    if(seed.style==='custom_hex'&&/^#[0-9a-f]{6}$/i.test(seed.color||''))clanTagHex.value=seed.color;
-    refreshPreview();
-    clanTagColor.addEventListener('change',()=>{dirty=true;if(clanTagColor.value!=='custom')clanTagHex.value=GAME_CLAN_COLORS[clanTagColor.value]||'#ffffff';refreshPreview();});
-    clanTagHex.addEventListener('input',()=>{dirty=true;clanTagColor.value='custom';refreshPreview();});
-    clanTagInput.addEventListener('input',()=>{dirty=true;refreshPreview();});
-    // Live view: re-check what the player currently shows in game every few seconds (see the poll at the bottom).
-    let firstLive=true;
-    liveClanUpdaters.set(player.user_id,async()=>{
-      if(!currentEl.isConnected){liveClanUpdaters.delete(player.user_id);return;}
-      let override,mine;
-      try{const r=await sb.rpc('hitta_admin_get_clan_tag_override',{p_target_user_id:player.user_id});if(!r.error)override=r.data;}catch(_){}
-      try{const r=await sb.from('player_profiles').select('equipped').eq('user_id',player.user_id).maybeSingle();if(!r.error&&r.data)mine=r.data.equipped?.clanTag;}catch(_){}
-      showCurrent(override!==undefined?override:over0,mine!==undefined?mine:mine0);
-      if(firstLive&&!dirty&&(override!==undefined||mine!==undefined)){
-        const eff=override&&override.text?override:(mine||{});
-        clanTagInput.value=safeText(eff.text||'');
-        clanTagColor.value=eff.style==='custom_hex'?'custom':(clanStyles.some(([id])=>id===normClanStyle(eff.style))?normClanStyle(eff.style):'white');
-        if(eff.style==='custom_hex'&&/^#[0-9a-f]{6}$/i.test(eff.color||''))clanTagHex.value=eff.color;
-        refreshPreview();
-      }
-      firstLive=false;
-    });
-    liveClanUpdaters.get(player.user_id)();
-    clanTagBox.querySelector('.saveClanTagOverrideBtn').addEventListener('click',async()=>{
-      const tag=clanTagInput.value,color=clanTagColor.value==='custom'?clanTagHex.value:clanTagColor.value;
-      if(!tag.trim())return statusText(clanTagStatus,'Enter a clan tag first.',true);
-      const button=clanTagBox.querySelector('.saveClanTagOverrideBtn');button.disabled=true;statusText(clanTagStatus,'Saving clan tag override…');
-      try{const {data,error}=await sb.rpc('hitta_admin_set_clan_tag_override',{p_target_user_id:player.user_id,p_clan_tag:tag,p_color:color});if(error)throw error;
-        clanTagOverrideCache.set(player.user_id,data?.override||{text:tag,style:color.startsWith('#')?'custom_hex':color,color:color.startsWith('#')?color:null});
-        await refreshSearch(player.user_id,'Clan tag saved. It updates in the game within a few seconds, no refresh needed.');}
-      catch(error){statusText(clanTagStatus,error.message||'Could not save clan tag override.',true);button.disabled=false;}
-    });
-    clanTagBox.querySelector('.resetClanTagOverrideBtn').addEventListener('click',async()=>{
-      if(!(await immersiveConfirm(`Reset the admin clan tag override for ${player.username||'this player'}?`)))return;
-      const button=clanTagBox.querySelector('.resetClanTagOverrideBtn');button.disabled=true;statusText(clanTagStatus,'Resetting clan tag override…');
-      try{const {error}=await sb.rpc('hitta_admin_set_clan_tag_override',{p_target_user_id:player.user_id,p_clan_tag:null,p_color:null});if(error)throw error;
-        clanTagOverrideCache.set(player.user_id,null);await refreshSearch(player.user_id,'Clan tag override reset.');}
-      catch(error){statusText(clanTagStatus,error.message||'Could not reset clan tag override.',true);button.disabled=false;}
-    });
-    const clanGrid = controls.querySelector('.clanAdminGrid');
-    const renderClanAdmin = () => {
-      clanGrid.innerHTML = '';
-      const unlocked = (Array.isArray(player.owned?.clanTagStyles) ? player.owned.clanTagStyles : ['white']).map(normClanStyle);
-      clanStyles.forEach(([id,label]) => {
-        const row = document.createElement('div'); row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#0d1119';
-        const name = document.createElement('span'); name.textContent=label; name.style.fontSize='12px';
-        const button = document.createElement('button'); button.type='button'; button.textContent=id==='white'?'Default':(unlocked.includes(id)?'Revoke':'Grant'); button.disabled=id==='white'; button.style.cssText='padding:6px 8px;font-size:11px';
-        if(unlocked.includes(id)) button.classList.add('secondary');
-        button.addEventListener('click', async()=>{
-          button.disabled=true; statusText(editStatus,'Updating clan tag style…');
-          try { const {error}=await sb.rpc('hitta_admin_set_clan_tag_style',{p_target_user_id:player.user_id,p_style:id,p_unlocked:!unlocked.includes(id)}); if(error) throw error; await refreshSearch(player.user_id,'Clan tag styles updated.'); }
-          catch(error){statusText(editStatus,error.message||'Could not update clan tag style.',true);button.disabled=false;}
-        });
-        row.append(name,button); clanGrid.append(row);
-      });
-    };
-    renderClanAdmin();
     const runAction = async (action, args = {}) => {
       const buttons = controls.querySelectorAll('button');
       buttons.forEach(button => button.disabled = true);
@@ -1247,7 +1234,7 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
         }
         const { error } = rpcResult;
         if (error) throw error;
-        await refreshSearch(player.user_id, 'Saved. Player details updated.');
+        await refreshSearch(player.user_id, 'Saved. The game applies it within seconds, or the next time they join.');
 
       } catch (error) {
         statusText(editStatus, error.message || 'Could not apply this change.', true);
@@ -1291,7 +1278,7 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
           p_action: action
         });
         if (error) throw error;
-        await refreshSearch(player.user_id, 'Saved. Player details updated.');
+        await refreshSearch(player.user_id, 'Saved. The game applies it within seconds, or the next time they join.');
 
       } catch (error) {
         statusText(editStatus, error.message || 'Could not apply this action.', true);
@@ -1432,15 +1419,6 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
   async function refreshSearch(updatedPlayerId = null, successMessage = '') {
     const { data, error } = await sb.rpc('hitta_admin_search_players', { p_search: lastSearch });
     if (error) throw error;
-    // Fetch the override separately so the editor remains populated even if the
-    // existing search RPC predates the override column.
-    if (data && data.length) {
-      try {
-        const overrideResults = await Promise.all(data.map(player => sb.rpc('hitta_admin_get_clan_tag_override', { p_target_user_id: player.user_id })));
-        overrideResults.forEach((result, index) => { if (!result.error) data[index].admin_clan_tag_override = result.data; });
-      } catch (_) { /* fallback to values returned by the admin search RPC/cache */ }
-    }
-
     liveClanUpdaters.clear();
     $('results').replaceChildren();
     let updatedCard = null;
@@ -1593,6 +1571,7 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
     return new File([new XMLSerializer().serializeToString(svg)], file.name.replace(/\.[^.]+$/, '') + '.svg', { type: 'image/svg+xml' });
   }
   async function preparePng(file, w, h, label) {
+    if (label === 'Emote' && file && (file.type === 'image/gif' || /\.gif$/i.test(file.name))) return gifToSheet(file);
     if (file && (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name))) return prepareSvg(file, w, h, label);
     if (!file || file.type !== 'image/png') throw new Error(label + ' must be a PNG or SVG file.');
     const bmp = await createImageBitmap(file), bw = bmp.width, bh = bmp.height; bmp.close?.();
@@ -1681,7 +1660,7 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
          <label class="field">Replace hand PNG/SVG (optional)<input class="edit-hand-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 200 × 200 px</span></label>
          <label class="field">Replace foot PNG/SVG (optional)<input class="edit-foot-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 280 × 140 px</span></label>`
       : item.type === 'emote'
-      ? `<label class="field">Replace emote PNG/SVG (optional)<input class="edit-image-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 1280 × 1280 px</span></label>`
+      ? `<label class="field">Replace emote PNG/SVG/GIF (optional)<input class="edit-image-file file-input" type="file" accept="image/png,image/svg+xml,image/gif"><span class="dimension">Draw at 1280 × 1280 px</span></label>`
       : item.type === 'shoes'
       ? `<label class="field">Replace shoes PNG/SVG (optional)<input class="edit-image-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 280 × 140 px (28 × 14 px native)</span></label>`
       : `<label class="field">Replace pickaxe PNG/SVG (optional)<input class="edit-image-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 900 × 600 px</span></label>`;
@@ -1780,8 +1759,7 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
       const {data,error}=await sb.rpc('hitta_admin_remove_cosmetic',{p_id:item.id});
       if(error) throw error;
       await loadCatalog();
-      const owners=Number(data?.owners_refunded||0), total=Number(data?.total_refunded||0);
-      status('catalogStatus',`${item.name} permanently deleted. ${owners} player(s) refunded ${total.toLocaleString()} coins in total.`);
+      status('catalogStatus',`${item.name} permanently deleted. Everyone who owns it loses it, and buyers are refunded, within seconds if they are playing or the next time they join.`);
     }catch(error){status('catalogStatus',error.message||'Could not delete cosmetic or process refunds.',true);}
   }
 
@@ -1859,6 +1837,7 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
       const items = [...unique.values()];
       catalogItems = items;
       populateForceShopSelect();
+      populateRefundUnlockCosmetics();
       renderCatalogLists();
       status('catalogStatus', `${items.length} cosmetics in the shared catalog, including disabled items.`);
     } catch (error) {
@@ -1979,7 +1958,7 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
     $('broadcastSendBtn').disabled=true;status('broadcastStatus','Sending announcement and applying compensation…');
     try{let imageUrl=null;if(file){const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path='announcements/'+crypto.randomUUID()+'.'+ext;const {error:upErr}=await sb.storage.from('hitta-cosmetics').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});if(upErr)throw upErr;imageUrl=sb.storage.from('hitta-cosmetics').getPublicUrl(path).data.publicUrl;}
       const {data,error}=await sb.rpc('hitta_admin_broadcast_announcement',{p_title:title,p_message:message,p_coin_grant:coins,p_image_url:imageUrl});if(error)throw error;
-      status('broadcastStatus',`Sent to ${Number(data?.accounts_notified||0).toLocaleString()} accounts. ${Number(data?.accounts_credited||0).toLocaleString()} accounts received ${coins.toLocaleString()} coins each.`);$('broadcastForm').reset();$('broadcastCoins').value='0';await loadAnnouncementHistory();
+      status('broadcastStatus',`Sent. ${Number(data?.accounts_notified||0).toLocaleString()} account(s) have played so far; each gets it${coins>0?' and '+coins.toLocaleString()+' coins':''} the next time they are in the game.`);$('broadcastForm').reset();$('broadcastCoins').value='0';await loadAnnouncementHistory();
     }catch(error){status('broadcastStatus',error.message||'Could not send announcement.',true);}finally{$('broadcastSendBtn').disabled=false;}
   });
   loadAnnouncementHistory();
@@ -2044,7 +2023,7 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
       const {data,error}=await sb.rpc('hitta_admin_send_notification',{p_target_user_ids:ids,p_title:title,p_message:message,p_coin_grant:coins,p_image_url:imageUrl});
       if(error)throw error;
       const sent=Number(data?.accounts_notified??ids.length);
-      status('dmStatus',`Sent to ${sent} player(s).${coins>0?` Each received ${coins.toLocaleString()} coins.`:''}`);
+      status('dmStatus',`Sent to ${sent} player(s).${coins>0?` Each gets ${coins.toLocaleString()} coins.`:''}`);
       $('dmForm').reset();$('dmCoins').value='0';dmRecipients.clear();renderDmRecipients();
     }catch(err){status('dmStatus',err.message||'Could not send notification.',true);}
     finally{$('dmSendBtn').disabled=false;}
