@@ -1,0 +1,2145 @@
+<!DOCTYPE html>
+<html lang="en">
+ <head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1" name="viewport"/>
+  <title>
+   HITTA CLIP — Admin (Roblox)
+  </title>
+  <link rel="icon" type="image/png" href="icon.png"/>
+  <link rel="apple-touch-icon" href="icon.png"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2">
+  </script>
+  <style>
+   :root { color-scheme: dark; --bg:#0b0d12; --panel:#141821; --line:#293140; --muted:#9aa5b5; --text:#f4f6fa; --accent:#7c9cff; --danger:#ff7373; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at top,#172033 0,#0b0d12 55%); color:var(--text); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+    .wrap { width:min(1100px,calc(100% - 32px)); margin:48px auto; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:26px; }
+    .brand { font-weight:900; letter-spacing:.12em; font-size:20px; }
+    .brand span { color:var(--accent) }
+    .sub { color:var(--muted); font-size:13px; margin-top:3px }
+    .panel { background:rgba(20,24,33,.96); border:1px solid var(--line); border-radius:16px; padding:24px; box-shadow:0 18px 60px #0005; }
+    h1 { margin:0 0 8px; font-size:25px }
+    h2 { margin:0 0 14px; font-size:18px }
+    p { color:var(--muted) }
+    button,input { font:inherit }
+    button { cursor:pointer; border:0; border-radius:9px; padding:11px 16px; font-weight:700; background:var(--accent); color:#09101f; }
+    button.secondary { background:#252d3b; color:var(--text); border:1px solid #394456; }
+    button:disabled { opacity:.5; cursor:not-allowed }
+    input { width:100%; background:#0d1119; border:1px solid #394456; border-radius:9px; color:var(--text); padding:12px 13px; outline:none; }
+    input:focus { border-color:var(--accent) }
+    .row { display:flex; gap:10px; align-items:center }
+    .row input { flex:1; min-width:0 }
+    .hidden { display:none !important }
+    .status { margin-top:14px; min-height:22px; color:var(--muted); font-size:13px; white-space:pre-wrap }
+    .error { color:var(--danger) }
+    .topline { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:20px }
+    .role { display:inline-flex; border:1px solid #4561a0; background:#1b2948; color:#b9caff; border-radius:99px; padding:4px 10px; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.06em }
+    .results { margin-top:18px; display:grid; gap:10px }
+    .catalog-grid { margin-top:12px; display:grid; gap:10px }
+    .catalog-group { margin-top:22px; padding-top:18px; border-top:1px solid var(--line) }
+    .catalog-group:first-of-type { margin-top:8px; padding-top:0; border-top:0 }
+    .catalog-heading { display:flex; align-items:center; justify-content:space-between; gap:10px }
+    .catalog-heading h3 { margin:0; font-size:16px }
+    .catalog-count { color:var(--muted); font-size:12px }
+    .player { border:1px solid var(--line); border-radius:12px; padding:15px; background:#10151e; }
+    .player-head { display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap }
+    .username { font-weight:800; font-size:16px; overflow-wrap:anywhere }
+    .muted { color:var(--muted); font-size:12px; overflow-wrap:anywhere }
+    .stats { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
+    .stat { background:#1b2230; border:1px solid #303b4e; border-radius:8px; padding:6px 9px; font-size:12px }
+    .notice { border:1px solid #5a4a26; background:#292315; color:#f0d89d; padding:12px 14px; border-radius:10px; margin-top:18px; font-size:13px }
+    .editbox { margin-top:16px; padding-top:14px; border-top:1px solid var(--line) }
+    .editgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:9px; margin-top:10px }
+    .editgrid label { display:grid; gap:5px; color:var(--muted); font-size:12px }
+    .clan-override-preview{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#0d1119;font-weight:800}
+    .clan-override-preview .tag-preview{font-weight:900}
+    .clan-override-color-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .clan-override-color-row input[type=color]{width:48px;height:42px;padding:3px;cursor:pointer}
+    select { width:100%; background:#0d1119; border:1px solid #394456; border-radius:9px; color:var(--text); padding:12px 13px; font:inherit; min-width:0 }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px }
+    .actions button { padding:9px 12px; font-size:13px }
+    .bulk-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; padding:12px; border:1px solid var(--line); border-radius:10px; background:#0d1119 }
+    .bulk-actions button { font-size:13px }
+    button.danger { background:#55272d; color:#ffe7e7; border:1px solid #88434b }
+
+    .cosmetic-manager{margin-top:30px;padding-top:24px;border-top:1px solid var(--line)}
+    .cosmetic-form{background:#10151e;border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:14px}
+    .cosmetic-form h3{margin:0 0 12px}
+    .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+    .field{display:grid;gap:6px;color:var(--muted);font-size:12px}
+    .field input,.field select,.field textarea{width:100%;background:#0d1119;border:1px solid #394456;border-radius:9px;color:var(--text);padding:11px;font:inherit}
+    .field textarea{min-height:70px;resize:vertical}
+    .dimension{font-size:11px;color:#9aa5b5}
+    .upload-help{font-size:12px;color:#9aa5b5;margin-top:4px}
+    .cosmetic-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .cosmetic-card{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    .cosmetic-thumb{width:62px;height:62px;object-fit:contain;background:#0b0f16;border:1px solid var(--line);border-radius:8px;padding:4px}
+    .cosmetic-ident{display:flex;align-items:center;gap:12px;min-width:0}
+    .rarity-chip{position:relative;isolation:isolate;border:1px solid currentColor;border-radius:99px;padding:3px 8px;font-size:11px;font-weight:800;text-transform:uppercase;white-space:nowrap}
+    .rarity-chip.prismatic{color:transparent!important;border-color:transparent;background:linear-gradient(90deg,#ff3030,#ff9d00,#fff000,#35d05b,#24c8ff,#685bff,#e34dff,#ff3030);background-size:300% 100%;background-clip:text;-webkit-background-clip:text;animation:prismaticText 3s linear infinite}
+    .rarity-chip.prismatic::before{content:"";position:absolute;z-index:-1;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(90deg,#ff3030,#ff9d00,#fff000,#35d05b,#24c8ff,#685bff,#e34dff,#ff3030);background-size:300% 100%;animation:prismaticBorder 3s linear infinite;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor}
+    @keyframes prismaticText{to{background-position:300% 50%}}
+    @keyframes prismaticBorder{to{background-position:300% 50%}}
+    .file-input{font-size:13px}
+    .cosmetic-edit-form{width:100%;margin-top:14px;padding:14px;background:#0d1119;border:1px solid var(--line);border-radius:10px}
+    .cosmetic-edit-form[hidden]{display:none}
+    .cosmetic-edit-form h4{margin:0 0 12px;font-size:15px}
+    .cosmetic-edit-form .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+    .cosmetic-edit-form .field{display:grid;gap:6px;color:var(--muted);font-size:12px}
+    .cosmetic-edit-form .field input,.cosmetic-edit-form .field select,.cosmetic-edit-form .field textarea{width:100%;background:#10151e;border:1px solid #394456;border-radius:9px;color:var(--text);padding:10px;font:inherit}
+    .cosmetic-edit-form .field textarea{min-height:64px;resize:vertical}
+    @media(max-width:560px){.form-grid{grid-template-columns:1fr}.cosmetic-form{padding:12px}}
+
+
+    .admin-feature-box{margin-top:14px;padding:14px;background:#0d1119;border:1px solid var(--line);border-radius:10px}
+    .admin-cosmetic-modal{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.72)}
+    .admin-cosmetic-modal[hidden]{display:none}
+    .admin-cosmetic-modal-card{width:min(480px,100%);max-height:min(90vh,90dvh);overflow-y:auto;background:#141821;border:1px solid #394456;border-radius:16px;padding:clamp(16px,3vw,22px);box-shadow:0 24px 80px #0009}
+    .admin-cosmetic-modal-card h3{margin:0 0 8px;font-size:20px;line-height:1.3}
+    .admin-cosmetic-modal-card .removeCosmeticsTarget{margin:0;color:#aeb8c8;line-height:1.45}
+    .removeCosmeticsSelectAllRow{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:16px 0 12px;padding:11px 13px;background:#1b2230;border:1px solid #354155;border-radius:10px;cursor:pointer;user-select:none}
+    .removeCosmeticsSelectAllRow input[type=checkbox],.admin-cosmetic-options input[type=checkbox]{width:18px!important;height:18px!important;min-width:18px;flex:0 0 18px;margin:0;accent-color:#7c9cff;cursor:pointer}
+    .removeCosmeticsSelectAllRow strong{font-size:14px;white-space:nowrap}
+    .admin-cosmetic-options{display:grid;gap:8px;margin:0 0 16px}
+    .admin-cosmetic-options label{display:flex;gap:11px;align-items:center;background:#0d1119;border:1px solid var(--line);border-radius:10px;padding:12px;min-height:46px;cursor:pointer;transition:border-color .15s,background .15s}
+    .admin-cosmetic-options label:has(input:checked){border-color:#607fca;background:#152034}
+    .admin-cosmetic-options label:hover{border-color:#465570}
+    .admin-cosmetic-modal-card .removeCosmeticsModalStatus{margin:0 0 12px;min-height:0}
+    .admin-cosmetic-modal-actions{display:flex;gap:9px;flex-wrap:wrap;padding-top:4px}
+    .admin-cosmetic-modal-actions button{flex:1;min-width:120px}
+    @media(max-width:480px){.admin-cosmetic-modal{padding:12px}.admin-cosmetic-modal-card{border-radius:13px}.admin-cosmetic-modal-actions button{flex:1 1 100%}}
+    .admin-cosmetic-modal-actions{display:flex;gap:8px;flex-wrap:wrap}
+    .empty { color:var(--muted); text-align:center; padding:28px 10px; border:1px dashed var(--line); border-radius:12px }
+    footer { color:#6f7a8c; font-size:12px; text-align:center; margin:18px 0 }
+    @media(max-width:560px) { .wrap{margin:24px auto}.panel{padding:18px}header{align-items:flex-start}.row{align-items:stretch;flex-direction:column}.row button{width:100%} }
+  </style>
+ <style id="hittaFxCss">@keyframes fxFlicker{0%,5%,8%,30%,33%,57%,60%,83%,86%,100%{opacity:1}6%{opacity:.2}31%{opacity:.45}58%{opacity:.15}84%{opacity:.25}}@keyframes fxRainbowFlow{to{background-position:300% 0}}@keyframes fxTileBg{to{background-position:0 0,300% 0}}@keyframes fxTileGlow{0%{box-shadow:0 0 6px #ff4d4d;border-color:#ff4d4d}20%{box-shadow:0 0 8px #ffb84d;border-color:#ffb84d}40%{box-shadow:0 0 8px #4dff88;border-color:#4dff88}60%{box-shadow:0 0 8px #4ddfff;border-color:#4ddfff}80%{box-shadow:0 0 8px #9b6bff;border-color:#9b6bff}100%{box-shadow:0 0 6px #ff4d4d;border-color:#ff4d4d}}@keyframes fxRadiant{0%,100%{text-shadow:0 0 3px #fff,0 0 8px #bcd6ff,0 0 14px #6f9bff}50%{text-shadow:0 0 5px #fff,0 0 16px #e3eeff,0 0 26px #8fb4ff,0 0 34px #4f7bff}}@keyframes fxRainbowGlow{0%{text-shadow:0 0 2px #ff3030,1px 0 0 #ff3030,-1px 0 0 #ff3030,0 1px 0 #ff3030,0 -1px 0 #ff3030,0 0 9px #ff3030}16%{text-shadow:0 0 2px #ff9d00,1px 0 0 #ff9d00,-1px 0 0 #ff9d00,0 1px 0 #ff9d00,0 -1px 0 #ff9d00,0 0 9px #ff9d00}33%{text-shadow:0 0 2px #fff000,1px 0 0 #fff000,-1px 0 0 #fff000,0 1px 0 #fff000,0 -1px 0 #fff000,0 0 9px #fff000}50%{text-shadow:0 0 2px #35d05b,1px 0 0 #35d05b,-1px 0 0 #35d05b,0 1px 0 #35d05b,0 -1px 0 #35d05b,0 0 9px #35d05b}66%{text-shadow:0 0 2px #24c8ff,1px 0 0 #24c8ff,-1px 0 0 #24c8ff,0 1px 0 #24c8ff,0 -1px 0 #24c8ff,0 0 9px #24c8ff}83%{text-shadow:0 0 2px #b000ff,1px 0 0 #b000ff,-1px 0 0 #b000ff,0 1px 0 #b000ff,0 -1px 0 #b000ff,0 0 9px #b000ff}100%{text-shadow:0 0 2px #ff3030,1px 0 0 #ff3030,-1px 0 0 #ff3030,0 1px 0 #ff3030,0 -1px 0 #ff3030,0 0 9px #ff3030}}@keyframes fxRainbowColor{0%{color:#ff3030}16%{color:#ff9d00}33%{color:#fff000}50%{color:#35d05b}66%{color:#24c8ff}83%{color:#b000ff}100%{color:#ff3030}}@keyframes fxScroll{from{text-indent:0}to{text-indent:-11.2em}}@keyframes fxBob{0%,100%{transform:translateY(-.12em)}50%{transform:translateY(.12em)}}.clan-fx-radiant{color:#fff!important;animation:fxRadiant 2.4s ease-in-out infinite}.clan-fx-hacker{color:#000!important;text-shadow:0 0 2px #39ff14,1px 0 0 #39ff14,-1px 0 0 #39ff14,0 1px 0 #39ff14,0 -1px 0 #39ff14,0 0 9px #39ff14}.clan-fx-numbers{color:#000!important;text-shadow:0 0 2px #ff2a2a,1px 0 0 #ff2a2a,-1px 0 0 #ff2a2a,0 1px 0 #ff2a2a,0 -1px 0 #ff2a2a,0 0 9px #ff2a2a}.clan-fx-rainbow_hacker{color:#fff!important;animation:fxRainbowGlow 4s linear infinite}.fx-strip-hacker{position:relative;overflow:hidden;background:#030803!important;box-shadow:0 0 8px #39ff14,inset 0 0 6px rgba(57,255,20,.6)}.fx-strip-hacker::after{content:attr(data-digits);position:absolute;inset:0;overflow:hidden;white-space:nowrap;color:#39ff14;text-shadow:0 0 4px #39ff14;font:700 9px/14px ui-monospace,Consolas,monospace;letter-spacing:.2em;padding-left:4px;animation:fxFlicker 1.3s steps(1,end) infinite}.fx-strip-exclusive{position:relative;overflow:hidden;background:linear-gradient(90deg,#ff4d4d,#ffb84d,#fff04d,#4dff88,#4ddfff,#9b6bff,#ff4dce,#ff4d4d)!important;background-size:300% 100%;animation:fxRainbowFlow 3s linear infinite;box-shadow:0 0 10px rgba(255,255,255,.5)}.fx-strip-exclusive::after{content:attr(data-digits);position:absolute;inset:0;overflow:hidden;white-space:nowrap;color:#fff;text-shadow:0 0 3px #fff;font:700 9px/14px ui-monospace,Consolas,monospace;letter-spacing:.2em;padding-left:4px;animation:fxFlicker 1.3s steps(1,end) infinite,fxRainbowColor 4s linear infinite}.fx-text-hacker{color:#000!important;background:none!important;text-shadow:0 0 2px #39ff14,1px 0 0 #39ff14,-1px 0 0 #39ff14,0 1px 0 #39ff14,0 -1px 0 #39ff14,0 0 9px #39ff14}.fx-text-exclusive{color:#fff!important;background:none!important;animation:fxRainbowGlow 4s linear infinite}.card.tile.fx-tile-hacker{background:linear-gradient(170deg,#082412,#020704)!important;border-color:#39ff14!important;box-shadow:0 0 16px rgba(57,255,20,.55),inset 0 0 14px rgba(57,255,20,.22)!important}.card.tile.fx-tile-exclusive{background:linear-gradient(rgba(10,12,20,.55),rgba(10,12,20,.55)),linear-gradient(90deg,#ff4d4d,#ffb84d,#fff04d,#4dff88,#4ddfff,#9b6bff,#ff4dce,#ff4d4d)!important;background-size:100% 100%,300% 100%!important;animation:fxTileBg 6s linear infinite,fxTileGlow 4s linear infinite;border-width:3px!important}#shopPreviewCard.fx-hacker{border-color:#39ff14!important;box-shadow:0 0 30px rgba(57,255,20,.6)!important}#shopPreviewCard.fx-exclusive{border-color:transparent!important;box-shadow:0 0 30px rgba(255,255,255,.25)!important;animation:fxTileBg 6s linear infinite}.rarity-chip.hacker{color:#000!important;background:#06120a;border-color:#39ff14!important;text-shadow:0 0 2px #39ff14,1px 0 0 #39ff14,-1px 0 0 #39ff14,0 1px 0 #39ff14,0 -1px 0 #39ff14,0 0 9px #39ff14}.rarity-chip.exclusive{color:transparent!important;border-color:transparent;background:linear-gradient(90deg,#ff4d4d,#ffb84d,#fff04d,#4dff88,#4ddfff,#9b6bff,#ff4dce,#ff4d4d);background-size:300% 100%;background-clip:text;-webkit-background-clip:text;animation:fxRainbowFlow 3s linear infinite}.clan-fx{position:relative;display:inline-block;white-space:nowrap;isolation:isolate;line-height:1.1}.clan-fx::before,.clan-fx::after{content:'';position:absolute;left:-.1em;right:-.1em;top:0;bottom:.05em;z-index:-1;pointer-events:none;background-repeat:repeat;background-size:2.6em 1.75em;-webkit-text-stroke:0;text-shadow:none}.clan-fx::before{background-image:var(--fxA);animation:fxRainA 2.6s linear infinite,fxDigitBlink 1.1s steps(2,end) infinite}.clan-fx::after{background-image:var(--fxB);background-size:2.1em 1.4em;animation:fxRainB 1.7s linear infinite,fxDigitBlink 1.4s steps(2,end) infinite .3s}.clan-fx-hacker{--fxA:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 32'%3E%3Cg font-family='monospace' font-weight='bold' font-size='12'%3E%3Ctext x='1' y='8' fill='%2339ff14'%3E0%3C/text%3E%3Ctext x='12' y='7' fill='%2339ff14'%3E1%3C/text%3E%3Ctext x='23' y='9' fill='%2339ff14'%3E1%3C/text%3E%3Ctext x='34' y='6' fill='%2339ff14'%3E0%3C/text%3E%3Ctext x='42' y='10' fill='%2339ff14'%3E1%3C/text%3E%3Ctext x='5' y='19' fill='%2339ff14'%3E1%3C/text%3E%3Ctext x='17' y='17' fill='%2339ff14'%3E0%3C/text%3E%3Ctext x='29' y='20' fill='%2339ff14'%3E0%3C/text%3E%3Ctext x='40' y='22' fill='%2339ff14'%3E1%3C/text%3E%3Ctext x='10' y='30' fill='%2339ff14'%3E0%3C/text%3E%3Ctext x='24' y='31' fill='%2339ff14'%3E1%3C/text%3E%3Ctext x='35' y='31' fill='%2339ff14'%3E0%3C/text%3E%3C/g%3E%3C/svg%3E");--fxB:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 32'%3E%3Cg font-family='monospace' font-weight='bold' font-size='12'%3E%3Ctext x='7' y='13' fill='%2339ff14'%3E1%3C/text%3E%3Ctext x='19' y='12' fill='%2339ff14'%3E0%3C/text%3E%3Ctext x='30' y='14' fill='%2339ff14'%3E1%3C/text%3E%3Ctext x='42' y='15' fill='%2339ff14'%3E0%3C/text%3E%3Ctext x='2' y='27' fill='%2339ff14'%3E0%3C/text%3E%3Ctext x='14' y='26' fill='%2339ff14'%3E1%3C/text%3E%3Ctext x='28' y='27' fill='%2339ff14'%3E0%3C/text%3E%3Ctext x='40' y='29' fill='%2339ff14'%3E1%3C/text%3E%3Ctext x='20' y='4' fill='%2339ff14'%3E1%3C/text%3E%3C/g%3E%3C/svg%3E");color:#000!important;text-shadow:0 0 2px #39ff14,1px 0 0 #39ff14,-1px 0 0 #39ff14,0 1px 0 #39ff14,0 -1px 0 #39ff14,0 0 9px #39ff14}.clan-fx-numbers{--fxA:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 32'%3E%3Cg font-family='monospace' font-weight='bold' font-size='12'%3E%3Ctext x='1' y='8' fill='%23ff2a2a'%3E0%3C/text%3E%3Ctext x='12' y='7' fill='%23ff2a2a'%3E1%3C/text%3E%3Ctext x='23' y='9' fill='%23ff2a2a'%3E1%3C/text%3E%3Ctext x='34' y='6' fill='%23ff2a2a'%3E0%3C/text%3E%3Ctext x='42' y='10' fill='%23ff2a2a'%3E1%3C/text%3E%3Ctext x='5' y='19' fill='%23ff2a2a'%3E1%3C/text%3E%3Ctext x='17' y='17' fill='%23ff2a2a'%3E0%3C/text%3E%3Ctext x='29' y='20' fill='%23ff2a2a'%3E0%3C/text%3E%3Ctext x='40' y='22' fill='%23ff2a2a'%3E1%3C/text%3E%3Ctext x='10' y='30' fill='%23ff2a2a'%3E0%3C/text%3E%3Ctext x='24' y='31' fill='%23ff2a2a'%3E1%3C/text%3E%3Ctext x='35' y='31' fill='%23ff2a2a'%3E0%3C/text%3E%3C/g%3E%3C/svg%3E");--fxB:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 32'%3E%3Cg font-family='monospace' font-weight='bold' font-size='12'%3E%3Ctext x='7' y='13' fill='%23ff2a2a'%3E1%3C/text%3E%3Ctext x='19' y='12' fill='%23ff2a2a'%3E0%3C/text%3E%3Ctext x='30' y='14' fill='%23ff2a2a'%3E1%3C/text%3E%3Ctext x='42' y='15' fill='%23ff2a2a'%3E0%3C/text%3E%3Ctext x='2' y='27' fill='%23ff2a2a'%3E0%3C/text%3E%3Ctext x='14' y='26' fill='%23ff2a2a'%3E1%3C/text%3E%3Ctext x='28' y='27' fill='%23ff2a2a'%3E0%3C/text%3E%3Ctext x='40' y='29' fill='%23ff2a2a'%3E1%3C/text%3E%3Ctext x='20' y='4' fill='%23ff2a2a'%3E1%3C/text%3E%3C/g%3E%3C/svg%3E");color:#000!important;text-shadow:0 0 2px #ff2a2a,1px 0 0 #ff2a2a,-1px 0 0 #ff2a2a,0 1px 0 #ff2a2a,0 -1px 0 #ff2a2a,0 0 9px #ff2a2a}.clan-fx-rainbow_hacker{--fxA:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 32'%3E%3Cg font-family='monospace' font-weight='bold' font-size='12'%3E%3Ctext x='1' y='8' fill='%23ff3030'%3E0%3C/text%3E%3Ctext x='12' y='7' fill='%23ff9d00'%3E1%3C/text%3E%3Ctext x='23' y='9' fill='%23fff000'%3E1%3C/text%3E%3Ctext x='34' y='6' fill='%2335d05b'%3E0%3C/text%3E%3Ctext x='42' y='10' fill='%2324c8ff'%3E1%3C/text%3E%3Ctext x='5' y='19' fill='%23b000ff'%3E1%3C/text%3E%3Ctext x='17' y='17' fill='%23ff3030'%3E0%3C/text%3E%3Ctext x='29' y='20' fill='%23ff9d00'%3E0%3C/text%3E%3Ctext x='40' y='22' fill='%23fff000'%3E1%3C/text%3E%3Ctext x='10' y='30' fill='%2335d05b'%3E0%3C/text%3E%3Ctext x='24' y='31' fill='%2324c8ff'%3E1%3C/text%3E%3Ctext x='35' y='31' fill='%23b000ff'%3E0%3C/text%3E%3C/g%3E%3C/svg%3E");--fxB:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 32'%3E%3Cg font-family='monospace' font-weight='bold' font-size='12'%3E%3Ctext x='7' y='13' fill='%23ff3030'%3E1%3C/text%3E%3Ctext x='19' y='12' fill='%23ff9d00'%3E0%3C/text%3E%3Ctext x='30' y='14' fill='%23fff000'%3E1%3C/text%3E%3Ctext x='42' y='15' fill='%2335d05b'%3E0%3C/text%3E%3Ctext x='2' y='27' fill='%2324c8ff'%3E0%3C/text%3E%3Ctext x='14' y='26' fill='%23b000ff'%3E1%3C/text%3E%3Ctext x='28' y='27' fill='%23ff3030'%3E0%3C/text%3E%3Ctext x='40' y='29' fill='%23ff9d00'%3E1%3C/text%3E%3Ctext x='20' y='4' fill='%23fff000'%3E1%3C/text%3E%3C/g%3E%3C/svg%3E");color:#fff!important;animation:fxRainbowGlow 4s linear infinite}.clan-fx-rainbow_hacker::before,.clan-fx-rainbow_hacker::after{filter:hue-rotate(0deg);}.clan-fx-radiant{--fxA:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 32'%3E%3Cg font-family='monospace' font-weight='bold' font-size='12'%3E%3Ctext x='1' y='8' fill='%23ff3030'%3E0%3C/text%3E%3Ctext x='12' y='7' fill='%23ff9d00'%3E1%3C/text%3E%3Ctext x='23' y='9' fill='%23fff000'%3E1%3C/text%3E%3Ctext x='34' y='6' fill='%2335d05b'%3E0%3C/text%3E%3Ctext x='42' y='10' fill='%2324c8ff'%3E1%3C/text%3E%3Ctext x='5' y='19' fill='%23b000ff'%3E1%3C/text%3E%3Ctext x='17' y='17' fill='%23ff3030'%3E0%3C/text%3E%3Ctext x='29' y='20' fill='%23ff9d00'%3E0%3C/text%3E%3Ctext x='40' y='22' fill='%23fff000'%3E1%3C/text%3E%3Ctext x='10' y='30' fill='%2335d05b'%3E0%3C/text%3E%3Ctext x='24' y='31' fill='%2324c8ff'%3E1%3C/text%3E%3Ctext x='35' y='31' fill='%23b000ff'%3E0%3C/text%3E%3C/g%3E%3C/svg%3E");--fxB:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 32'%3E%3Cg font-family='monospace' font-weight='bold' font-size='12'%3E%3Ctext x='7' y='13' fill='%23ff3030'%3E1%3C/text%3E%3Ctext x='19' y='12' fill='%23ff9d00'%3E0%3C/text%3E%3Ctext x='30' y='14' fill='%23fff000'%3E1%3C/text%3E%3Ctext x='42' y='15' fill='%2335d05b'%3E0%3C/text%3E%3Ctext x='2' y='27' fill='%2324c8ff'%3E0%3C/text%3E%3Ctext x='14' y='26' fill='%23b000ff'%3E1%3C/text%3E%3Ctext x='28' y='27' fill='%23ff3030'%3E0%3C/text%3E%3Ctext x='40' y='29' fill='%23ff9d00'%3E1%3C/text%3E%3Ctext x='20' y='4' fill='%23fff000'%3E1%3C/text%3E%3C/g%3E%3C/svg%3E");color:#fff!important;animation:fxRadiant 2.4s ease-in-out infinite}.clan-fx-radiant::before{animation:fxBobA 1.6s ease-in-out infinite,fxHueSpin 4s linear infinite}.clan-fx-radiant::after{animation:fxBobB 2.1s ease-in-out infinite,fxHueSpin 4s linear infinite reverse}@keyframes fxRainA{from{background-position:0 0}to{background-position:0 1.75em}}@keyframes fxRainB{from{background-position:0 0}to{background-position:0 1.4em}}@keyframes fxBobA{0%,100%{background-position:0 -.35em}50%{background-position:.25em .35em}}@keyframes fxBobB{0%,100%{background-position:.3em .3em}50%{background-position:-.2em -.3em}}@keyframes fxDigitBlink{0%{opacity:.95}50%{opacity:.45}100%{opacity:.85}}@keyframes fxHueSpin{to{filter:hue-rotate(360deg)}}.clan-fx-rainbow_hacker::before{animation:fxRainA 2.6s linear infinite,fxDigitBlink 1.1s steps(2,end) infinite,fxHueSpin 4s linear infinite}.clan-fx-rainbow_hacker::after{animation:fxRainB 1.7s linear infinite,fxDigitBlink 1.4s steps(2,end) infinite .3s,fxHueSpin 4s linear infinite}
+/* Keep rarity strip appearance unchanged; binary overlays belong only to the rarity text. */
+.fx-strip-hacker::after,.fx-strip-exclusive::after{content:none!important}
+.fx-text-hacker,.fx-text-exclusive{background:none!important}
+.fx-text-hacker{color:#000!important;text-shadow:0 0 2px #39ff14,1px 0 0 #39ff14,-1px 0 0 #39ff14,0 1px 0 #39ff14,0 -1px 0 #39ff14,0 0 9px #39ff14}
+.fx-text-exclusive{color:#fff!important;animation:fxRainbowGlow 4s linear infinite!important}
+</style>
+<style id="hittaRarityDigitsBehindTextOnly">.fx-strip-hacker::after,.fx-strip-exclusive::after{content:none!important}.fx-text-hacker.clan-fx,.fx-text-exclusive.clan-fx{position:relative;display:inline-block;isolation:isolate;white-space:nowrap}.fx-text-hacker.clan-fx::before,.fx-text-hacker.clan-fx::after,.fx-text-exclusive.clan-fx::before,.fx-text-exclusive.clan-fx::after{z-index:-1;left:-.08em;right:-.08em;top:-.04em;bottom:-.04em}</style>
+<style id="hittaRarityV2">
+/* ---- digits are only as big as the rarity text ---- */
+.fx-text-hacker.clan-fx,.fx-text-exclusive.clan-fx{display:table!important;width:auto!important;margin:2px auto 10px!important;padding:.05em .25em!important;align-self:center}
+.card.tile .rar.fx-text-hacker,.card.tile .rar.fx-text-exclusive{margin:0 auto 8px!important}
+#shopPreviewRarity.fx-text-hacker,#shopPreviewRarity.fx-text-exclusive{margin:10px auto 4px!important}
+.fx-text-hacker.clan-fx::before,.fx-text-hacker.clan-fx::after,.fx-text-exclusive.clan-fx::before,.fx-text-exclusive.clan-fx::after{left:0!important;right:0!important;top:0!important;bottom:0!important}
+/* ---- rarity strips: digits inside the strip box ---- */
+.fx-strip-hacker.clan-fx,.fx-strip-exclusive.clan-fx{display:block!important;position:relative;overflow:hidden;height:14px;width:100%;flex:none;font-size:9px;line-height:1;box-sizing:border-box}
+.fx-strip-hacker.clan-fx{background:#000!important;box-shadow:0 0 8px #39ff14,inset 0 0 6px rgba(57,255,20,.7)!important}
+.fx-strip-hacker.clan-fx::before,.fx-strip-hacker.clan-fx::after,.fx-strip-exclusive.clan-fx::before,.fx-strip-exclusive.clan-fx::after{content:''!important;left:0;right:0;top:0;bottom:0}
+.fx-strip-exclusive.clan-fx{background:#fff!important;border:2px solid #ff4d4d;animation:fxStripGlow 4s linear infinite!important}
+@keyframes fxStripGlow{0%,100%{border-color:#ff3030;box-shadow:0 0 8px #ff3030,inset 0 0 5px #ff3030}16%{border-color:#ff9d00;box-shadow:0 0 8px #ff9d00,inset 0 0 5px #ff9d00}33%{border-color:#fff000;box-shadow:0 0 8px #fff000,inset 0 0 5px #fff000}50%{border-color:#35d05b;box-shadow:0 0 8px #35d05b,inset 0 0 5px #35d05b}66%{border-color:#24c8ff;box-shadow:0 0 8px #24c8ff,inset 0 0 5px #24c8ff}83%{border-color:#b000ff;box-shadow:0 0 8px #b000ff,inset 0 0 5px #b000ff}}
+/* ---- shop / locker tiles: no border, no icon background ---- */
+.card.tile.fx-tile-hacker,.card.tile.fx-tile-exclusive{border:none!important;box-shadow:none!important;animation:none!important;background:#171c27!important}
+.card.tile.fx-tile-hacker canvas,.card.tile.fx-tile-exclusive canvas,.card.tile.fx-tile-hacker .emote-card-image,.card.tile.fx-tile-exclusive .emote-card-image{background:transparent!important}
+/* ---- enlarged preview: clan-tag style outline with digits on the border ---- */
+@keyframes fxRingRain{from{background-position:0 0,0 0,0 0}to{background-position:0 0,0 -36px,0 54px}}
+#shopPreviewCard.fx-hacker,#shopPreviewCard.fx-exclusive{border:9px solid transparent!important;background-image:linear-gradient(#141a26,#141a26),var(--rB0),var(--rA0)!important;background-clip:padding-box,border-box,border-box!important;background-origin:padding-box,border-box,border-box!important;background-size:100% 100%,44px 30px,54px 36px!important;background-repeat:no-repeat,repeat,repeat!important;background-position:0 0,0 0,0 0}
+#shopPreviewCard.fx-hacker{background-color:#000!important;animation:fxRingRain 2.4s linear infinite,fxRingFrames .9s step-end infinite!important}
+#shopPreviewCard.fx-exclusive{background-color:#fff!important;animation:fxRingRain 2.4s linear infinite,fxRingFrames .9s step-end infinite,fxPreviewGlow 4s linear infinite!important}
+@keyframes fxRingFrames{0%{background-image:linear-gradient(#141a26,#141a26),var(--rB0),var(--rA0)}16.67%{background-image:linear-gradient(#141a26,#141a26),var(--rB1),var(--rA1)}33.33%{background-image:linear-gradient(#141a26,#141a26),var(--rB2),var(--rA2)}50%{background-image:linear-gradient(#141a26,#141a26),var(--rB3),var(--rA3)}66.67%{background-image:linear-gradient(#141a26,#141a26),var(--rB4),var(--rA4)}83.33%{background-image:linear-gradient(#141a26,#141a26),var(--rB5),var(--rA5)}}
+#shopPreviewCard.fx-hacker{box-shadow:0 0 26px #39ff14,inset 0 0 10px rgba(57,255,20,.4)!important}
+@keyframes fxPreviewGlow{0%,100%{box-shadow:0 0 26px #ff3030}16%{box-shadow:0 0 26px #ff9d00}33%{box-shadow:0 0 26px #fff000}50%{box-shadow:0 0 26px #35d05b}66%{box-shadow:0 0 26px #24c8ff}83%{box-shadow:0 0 26px #b000ff}}
+</style>
+<style id="hittaGameRarityBase">
+.prismatic-card{animation:prismaticGlow 4s linear infinite;border-width:3px!important}
+.prismatic-text{background:linear-gradient(90deg,#ff4d4d,#ffb84d,#fff04d,#4dff88,#4ddfff,#9b6bff,#ff4dce);background-size:300% 100%;background-clip:text;-webkit-background-clip:text;color:transparent!important;animation:prismaticText 3s linear infinite}
+@keyframes prismaticGlow{0%{box-shadow:0 0 5px #ff4d4d;border-color:#ff4d4d}20%{box-shadow:0 0 8px #ffb84d;border-color:#ffb84d}40%{box-shadow:0 0 8px #4dff88;border-color:#4dff88}60%{box-shadow:0 0 8px #4ddfff;border-color:#4ddfff}80%{box-shadow:0 0 8px #9b6bff;border-color:#9b6bff}100%{box-shadow:0 0 5px #ff4d4d;border-color:#ff4d4d}}
+@keyframes prismaticText{to{background-position:300% 0}}
+.rstrip{height:14px;width:100%;flex:none;background:var(--rc)}
+.rstrip.prismatic-strip{background:linear-gradient(90deg,#ff4d4d,#ffb84d,#fff04d,#4dff88,#4ddfff,#9b6bff,#ff4dce,#ff4d4d);background-size:300% 100%;animation:prismaticText 3s linear infinite}
+</style>
+<style id="hittaRarityStripGlow">
+/* glowing outline on every rarity strip, in the strip's own rarity colour */
+.rglow{position:relative;z-index:2;box-sizing:border-box;box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--rc) 45%,#fff),0 0 10px 2px var(--rc),0 0 20px 4px color-mix(in srgb,var(--rc) 60%,transparent)}
+/* prismatic: darker animated rainbow fill, lighter animated rainbow outline + cycling glow.
+   (no !important on background/box-shadow here — !important values can't be animated) */
+.sel-strip.rglow.prismatic-strip,.rstrip.rglow.prismatic-strip,.emote-rarity-bar.rglow.prismatic-strip{border:2px solid transparent;background:none;background-image:linear-gradient(90deg,#a3262b,#a8621a,#a6971c,#1f9447,#1c82a3,#5a2fa6,#a32479,#a3262b),linear-gradient(90deg,#ff9a9a,#ffd59a,#fff79a,#9affbb,#9aecff,#c9adff,#ff9ae4,#ff9a9a);background-origin:padding-box,border-box;background-clip:padding-box,border-box;background-size:300% 100%,300% 100%;background-repeat:repeat;animation:prismaticStripFlow 3s linear infinite,prismaticStripGlow 3s linear infinite}
+@keyframes prismaticStripFlow{from{background-position:0 0,0 0}to{background-position:300% 0,300% 0}}
+@keyframes prismaticStripGlow{0%,100%{box-shadow:0 0 10px 2px #ff9a9a,0 0 20px 4px rgba(255,154,154,.55)}17%{box-shadow:0 0 10px 2px #ffd59a,0 0 20px 4px rgba(255,213,154,.55)}33%{box-shadow:0 0 10px 2px #fff79a,0 0 20px 4px rgba(255,247,154,.55)}50%{box-shadow:0 0 10px 2px #9affbb,0 0 20px 4px rgba(154,255,187,.55)}67%{box-shadow:0 0 10px 2px #9aecff,0 0 20px 4px rgba(154,236,255,.55)}83%{box-shadow:0 0 10px 2px #c9adff,0 0 20px 4px rgba(201,173,255,.55)}}
+</style>
+<style id="hittaOverclockTag">
+/* "Overclock" clan tag (ID 'overclock', formerly 'radiant'): white letters + soft white halo,
+   bright rainbow binary digits behind the letters that bob up and down the full text height */
+.clan-fx.clan-fx-overclock{color:#fff!important;-webkit-text-stroke:0;animation:pctHalo 2.4s ease-in-out infinite!important}
+.clan-fx.clan-fx-overclock::before,.clan-fx.clan-fx-overclock::after{content:attr(data-digits)!important;position:absolute;left:-.06em;right:-.06em;top:-.08em;bottom:auto;height:auto;overflow:hidden;z-index:-1;white-space:nowrap;font:900 .58em/1.1 ui-monospace,Consolas,monospace;letter-spacing:.04em;text-align:left;color:transparent;-webkit-text-fill-color:transparent;background-image:linear-gradient(90deg,#ff5a5a,#ffb347,#fff35c,#5dff8f,#5cd6ff,#a98bff,#ff6fe0,#ff5a5a)!important;background-size:200% 100%!important;background-repeat:repeat!important;-webkit-background-clip:text!important;background-clip:text!important;filter:brightness(1.25) saturate(1.3) drop-shadow(0 0 3px rgba(255,255,255,.8)) drop-shadow(0 0 6px rgba(255,255,255,.35))}
+.clan-fx.clan-fx-overclock::before{animation:pctRainbow 1.6s linear infinite,pctBobA 1.5s ease-in-out infinite,pctDigitShift .45s steps(3,end) infinite,pctDigitFlick .9s steps(2,end) infinite!important}
+.clan-fx.clan-fx-overclock::after{animation:pctRainbow 1.6s linear infinite reverse,pctBobB 1.5s ease-in-out infinite,pctDigitShift2 .55s steps(3,end) infinite,pctDigitFlick 1.1s steps(2,end) infinite .3s!important}
+@keyframes pctHalo{0%,100%{text-shadow:0 0 4px #fff,0 0 10px rgba(255,255,255,.85),0 0 18px rgba(232,220,255,.7)}50%{text-shadow:0 0 6px #fff,0 0 14px rgba(255,255,255,.95),0 0 26px rgba(232,220,255,.85)}}
+@keyframes pctRainbow{from{background-position:0 0}to{background-position:-200% 0}}
+/* row sits at the top of the letters at 0% and at the bottom at 50%; the two rows run opposite */
+@keyframes pctBobA{0%,100%{transform:translateY(0)}50%{transform:translateY(1.05em)}}
+@keyframes pctBobB{0%,100%{transform:translateY(1.05em)}50%{transform:translateY(0)}}
+@keyframes pctDigitShift{0%{text-indent:0}33%{text-indent:-.7em}66%{text-indent:-1.6em}100%{text-indent:-2.3em}}
+@keyframes pctDigitShift2{0%{text-indent:-1.2em}33%{text-indent:-2em}66%{text-indent:-.4em}100%{text-indent:-2.8em}}
+@keyframes pctDigitFlick{0%{opacity:1}50%{opacity:.75}}
+</style>
+<style id="adminRarityBadge">
+/* admin rarity badge = a mini version of the game's locker tile footer: glowing rarity strip + rarity name */
+.rar-badge{display:inline-flex;flex-direction:column;align-items:stretch;width:132px;flex:none;background:#171c27;border:2px solid var(--rc,#46536d);border-radius:12px;overflow:visible;padding:0 0 2px}
+.rar-badge .rstrip{border-radius:10px 10px 0 0}
+.rar-badge.prismatic-card{border-width:2px!important}
+.rar-badge.fx{border:none;background:#171c27}
+/* Hacker: glowing green outline with a gentle pulse */
+.rar-badge.fx.fx-hacker{border:2px solid #39ff14;animation:hackerBadgeGlow 1.6s ease-in-out infinite}
+@keyframes hackerBadgeGlow{0%,100%{box-shadow:0 0 8px 1px #39ff14,inset 0 0 4px rgba(57,255,20,.35)}50%{box-shadow:0 0 14px 2px #39ff14,inset 0 0 6px rgba(57,255,20,.5)}}
+/* Exclusive: glowing outline that cycles through the rainbow */
+.rar-badge.fx.fx-exclusive{border:2px solid #ff3030;animation:exclBadgeGlow 4s linear infinite}
+@keyframes exclBadgeGlow{0%,100%{border-color:#ff3030;box-shadow:0 0 10px 1px #ff3030}16%{border-color:#ff9d00;box-shadow:0 0 10px 1px #ff9d00}33%{border-color:#fff000;box-shadow:0 0 10px 1px #fff000}50%{border-color:#35d05b;box-shadow:0 0 10px 1px #35d05b}66%{border-color:#24c8ff;box-shadow:0 0 10px 1px #24c8ff}83%{border-color:#b000ff;box-shadow:0 0 10px 1px #b000ff}}
+.rar-badge .rar-name{font-size:11px;font-weight:800;letter-spacing:.5px;text-align:center;padding:6px 8px 5px;text-transform:uppercase;white-space:nowrap}
+.rar-badge .rar-name.clan-fx{margin:5px auto 4px!important;padding:.05em .3em!important}
+</style>
+</head>
+ <body>
+  <main class="wrap">
+   <header>
+    <div style="display:flex;align-items:center;gap:12px">
+     <img src="icon.png" alt="HITTA CLIP logo" style="height:44px;width:auto;display:block;border-radius:8px" onerror="this.remove()"/>
+     <div>
+     <div class="brand">
+      HITTA
+      <span>
+       CLIP
+      </span>
+     </div>
+     <div class="sub">
+      Private administration
+     </div>
+     </div>
+    </div>
+    <button class="secondary hidden" id="signOutBtn">
+     Sign out
+    </button>
+   </header>
+   <section class="panel" id="loginPanel">
+    <h1>
+     Admin sign in
+    </h1>
+    <p>
+     Sign in with a Google account that has been authorized by the HITTA CLIP owner.
+    </p>
+    <button id="googleBtn">
+     Continue with Google
+    </button>
+    <div aria-live="polite" class="status" id="loginStatus">
+    </div>
+   </section>
+   <section class="panel hidden" id="deniedPanel">
+    <h1>
+     Access not authorized
+    </h1>
+    <p>
+     This Google account is signed in, but it does not have an administrator role for HITTA CLIP.
+    </p>
+    <button class="secondary" id="deniedSignOut">
+     Sign out
+    </button>
+    <div class="status" id="deniedStatus">
+    </div>
+   </section>
+   <section class="panel hidden" id="adminPanel">
+    <div class="topline">
+     <div>
+      <h1>
+       Player management (Roblox)
+      </h1>
+      <div class="sub" id="signedInAs">
+      </div>
+     </div>
+     <span class="role" id="roleBadge">
+      Admin
+     </span>
+    </div>
+    <h2>
+     Search player accounts
+    </h2>
+    <form class="row" id="searchForm">
+     <input autocomplete="off" id="searchInput" maxlength="50" placeholder="Start of a Roblox username…" type="search"/>
+     <button id="searchBtn" type="submit">
+      Search
+     </button>
+     <button class="secondary" id="cancelSearchBtn" type="button">
+      Cancel
+     </button>
+    </form>
+    <div aria-live="polite" class="status" id="searchStatus">
+    </div>
+    <div class="results" id="results">
+    </div>
+    <section style="margin-top:30px">
+     <div class="topline">
+      <div>
+       <h2>
+        Shared cosmetic catalog
+       </h2>
+       <div class="sub">
+        All cosmetics in the game catalog. Temporarily disabled items remain here and in existing player lockers.
+       </div>
+      </div>
+      <button class="secondary" id="refreshCatalogBtn" type="button">
+       Refresh catalog
+      </button>
+     </div>
+     <div aria-live="polite" class="status" id="catalogStatus">
+      Loading catalog…
+     </div>
+     <section class="catalog-group">
+      <div class="catalog-heading">
+       <h3>
+        Skins
+       </h3>
+       <span class="catalog-count" id="skinCount">
+        0 items
+       </span>
+      </div>
+      <input aria-label="Search skin catalog" autocomplete="off" id="skinCatalogSearch" maxlength="100" placeholder="Search skins by name, ID, rarity, or description…" style="width:100%;margin:10px 0;background:#10151e;border:1px solid #394456;border-radius:9px;color:var(--text);padding:11px;font:inherit" type="search"/>
+      <div class="catalog-grid" id="skinResults">
+      </div>
+     </section>
+     <section class="catalog-group">
+      <div class="catalog-heading">
+       <h3>
+        Pickaxes
+       </h3>
+       <span class="catalog-count" id="pickaxeCount">
+        0 items
+       </span>
+      </div>
+      <input aria-label="Search pickaxe catalog" autocomplete="off" id="pickaxeCatalogSearch" maxlength="100" placeholder="Search pickaxes by name, ID, rarity, or description…" style="width:100%;margin:10px 0;background:#10151e;border:1px solid #394456;border-radius:9px;color:var(--text);padding:11px;font:inherit" type="search"/>
+      <div class="catalog-grid" id="pickaxeResults">
+      </div>
+     </section>
+     <section class="catalog-group">
+      <div class="catalog-heading">
+       <h3>
+        Shoes
+       </h3>
+       <span class="catalog-count" id="shoesCount">
+        0 items
+       </span>
+      </div>
+      <input aria-label="Search shoes catalog" autocomplete="off" id="shoesCatalogSearch" maxlength="100" placeholder="Search shoes by name, ID, rarity, or description…" style="width:100%;margin:10px 0;background:#10151e;border:1px solid #394456;border-radius:9px;color:var(--text);padding:11px;font:inherit" type="search"/>
+      <div class="catalog-grid" id="shoesResults">
+      </div>
+     </section>
+     <section class="catalog-group">
+      <div class="catalog-heading">
+       <h3>
+        Emotes
+       </h3>
+       <span class="catalog-count" id="emoteCount">
+        0 items
+       </span>
+      </div>
+      <input aria-label="Search emote catalog" autocomplete="off" id="emoteCatalogSearch" maxlength="100" placeholder="Search emotes by name, ID, rarity, or description…" style="width:100%;margin:10px 0;background:#10151e;border:1px solid #394456;border-radius:9px;color:var(--text);padding:11px;font:inherit" type="search"/>
+      <div class="catalog-grid" id="emoteResults">
+      </div>
+     </section>
+    </section>
+    <section class="cosmetic-manager">
+     <div class="topline">
+      <div>
+       <h2>
+        Cosmetic Manager
+       </h2>
+       <div class="sub">
+        Upload new cosmetics directly to the live game catalog. No game republish required.
+       </div>
+      </div>
+     </div>
+     <div class="notice">
+      Upload transparent PNG files at native game sizes or 10× artwork, or Photopea-compatible SVG files with embedded PNG artwork. SVG scripts, external images, and unsafe content are blocked. Skin files: head 46×46 or 460×460, hand 20×20 or 200×200, foot 28×14 or 280×140. Pickaxe: 90×60 or 900×600. Shoes: 28×14 or 280×140. Emote: 128×128 or 1280×1280.
+     </div>
+     <div class="cosmetic-actions">
+      <button id="showSkinForm" type="button">
+       ＋ Add skin
+      </button>
+      <button class="secondary" id="showPickaxeForm" type="button">
+       ＋ Add pickaxe
+      </button>
+      <button class="secondary" id="showEmoteForm" type="button">
+       ＋ Add emote
+      </button>
+      <button class="secondary" id="showShoesForm" type="button">
+       ＋ Add shoes
+      </button>
+     </div>
+     <form class="cosmetic-form hidden" id="skinUploadForm">
+      <h3>
+       Add a skin
+      </h3>
+      <div class="form-grid">
+       <label class="field">
+        Skin name
+        <input id="skinName" maxlength="60" placeholder="e.g. Shadow Striker" required=""/>
+       </label>
+       <label class="field">
+        Rarity
+        <select id="skinRarity">
+        </select>
+       </label>
+       <label class="field">
+        Price in coins
+        <input id="skinPrice" max="1000000" min="0" required="" step="1" type="number"/>
+       </label>
+       <label class="field">
+        Description
+        <textarea id="skinDescription" maxlength="300" placeholder="Optional cosmetic description"></textarea>
+       </label>
+       <label class="field">
+        Head PNG/SVG — 460 × 460 px
+        <input accept="image/png,image/svg+xml" class="file-input" id="skinHeadFile" required="" type="file"/>
+        <span class="dimension">
+         Upload 46 × 46 px or draw at 460 × 460 px (downsized with sharpening)
+        </span>
+       </label>
+       <label class="field">
+        Hand PNG/SVG — 200 × 200 px
+        <input accept="image/png,image/svg+xml" class="file-input" id="skinHandFile" required="" type="file"/>
+        <span class="dimension">
+         Upload 20 × 20 px or draw at 200 × 200 px (downsized with sharpening)
+        </span>
+       </label>
+       <label class="field">
+        Foot PNG/SVG — 280 × 140 px
+        <input accept="image/png,image/svg+xml" class="file-input" id="skinFootFile" required="" type="file"/>
+        <span class="dimension">
+         Upload 28 × 14 px or draw at 280 × 140 px (downsized with sharpening)
+        </span>
+       </label>
+      </div>
+      <div class="upload-help">
+       The ID and filenames are generated automatically from the skin name.
+      </div>
+      <div class="cosmetic-actions">
+       <button id="publishSkinBtn" type="submit">
+        Upload and publish skin
+       </button>
+       <button class="secondary" data-close-form="skinUploadForm" type="button">
+        Cancel
+       </button>
+      </div>
+      <div aria-live="polite" class="status" id="skinUploadStatus">
+      </div>
+     </form>
+     <form class="cosmetic-form hidden" id="pickaxeUploadForm">
+      <h3>
+       Add a pickaxe
+      </h3>
+      <div class="form-grid">
+       <label class="field">
+        Pickaxe name
+        <input id="pickaxeName" maxlength="60" placeholder="e.g. Shadow Pickaxe" required=""/>
+       </label>
+       <label class="field">
+        Rarity
+        <select id="pickaxeRarity">
+        </select>
+       </label>
+       <label class="field">
+        Price in coins
+        <input id="pickaxePrice" max="1000000" min="0" required="" step="1" type="number"/>
+       </label>
+       <label class="field">
+        Description
+        <textarea id="pickaxeDescription" maxlength="300" placeholder="Optional cosmetic description"></textarea>
+       </label>
+       <label class="field">
+        Pickaxe PNG/SVG — 900 × 600 px
+        <input accept="image/png,image/svg+xml" class="file-input" id="pickaxeFile" required="" type="file"/>
+        <span class="dimension">
+         Upload 90 × 60 px or draw at 900 × 600 px (downsized with sharpening); pointing right, grip at left-middle
+        </span>
+       </label>
+      </div>
+      <div class="upload-help">
+       The ID and filename are generated automatically from the pickaxe name.
+      </div>
+      <div class="cosmetic-actions">
+       <button id="publishPickaxeBtn" type="submit">
+        Upload and publish pickaxe
+       </button>
+       <button class="secondary" data-close-form="pickaxeUploadForm" type="button">
+        Cancel
+       </button>
+      </div>
+      <div aria-live="polite" class="status" id="pickaxeUploadStatus">
+      </div>
+     </form>
+     <form class="cosmetic-form hidden" id="shoesUploadForm">
+      <h3>
+       Add shoes
+      </h3>
+      <div class="form-grid">
+       <label class="field">
+        Shoes name
+        <input id="shoesName" maxlength="60" placeholder="e.g. Neon Kicks" required=""/>
+       </label>
+       <label class="field">
+        Rarity
+        <select id="shoesRarity">
+        </select>
+       </label>
+       <label class="field">
+        Price in coins
+        <input id="shoesPrice" max="1000000" min="0" required="" step="1" type="number"/>
+       </label>
+       <label class="field">
+        Description
+        <textarea id="shoesDescription" maxlength="300" placeholder="Optional cosmetic description"></textarea>
+       </label>
+       <label class="field">
+        Shoes PNG/SVG — 280 × 140 px
+        <input accept="image/png,image/svg+xml" class="file-input" id="shoesFile" required="" type="file"/>
+        <span class="dimension">
+         Upload 28 × 14 px or draw at 280 × 140 px (downsized with sharpening). Transparent background recommended.
+        </span>
+       </label>
+      </div>
+      <div class="upload-help">
+       The shoes image is applied over both feet. ID and filename are generated automatically.
+      </div>
+      <div class="cosmetic-actions">
+       <button id="publishShoesBtn" type="submit">
+        Upload and publish shoes
+       </button>
+       <button class="secondary" data-close-form="shoesUploadForm" type="button">
+        Cancel
+       </button>
+      </div>
+      <div aria-live="polite" class="status" id="shoesUploadStatus">
+      </div>
+     </form>
+     <form class="cosmetic-form hidden" id="emoteUploadForm">
+      <h3>
+       Add an emote
+      </h3>
+      <div class="form-grid">
+       <label class="field">
+        Emote name
+        <input id="emoteName" maxlength="60" placeholder="e.g. GG" required=""/>
+       </label>
+       <label class="field">
+        Rarity
+        <select id="emoteRarity">
+        </select>
+       </label>
+       <label class="field">
+        Price in coins
+        <input id="emotePrice" max="1000000" min="0" required="" step="1" type="number"/>
+       </label>
+       <label class="field">
+        Description
+        <textarea id="emoteDescription" maxlength="300" placeholder="Optional emote description"></textarea>
+       </label>
+       <label class="field">
+        Emote PNG/SVG — 1280 × 1280 px
+        <input accept="image/png,image/svg+xml,image/gif" class="file-input" id="emoteFile" required="" type="file"/>
+        <span class="dimension">
+         Upload 128 × 128 px or draw at 1280 × 1280 px. Transparent background recommended. A GIF (any size, up to 30 seconds) makes an animated emote.
+        </span>
+       </label>
+      </div>
+      <div class="upload-help">
+       Emote prices default to 25% of skin prices. The ID and filename are generated automatically.
+      </div>
+      <div class="cosmetic-actions">
+       <button id="publishEmoteBtn" type="submit">
+        Upload and publish emote
+       </button>
+       <button class="secondary" data-close-form="emoteUploadForm" type="button">
+        Cancel
+       </button>
+      </div>
+      <div aria-live="polite" class="status" id="emoteUploadStatus">
+      </div>
+     </form>
+    </section>
+    <section class="cosmetic-manager" id="itemShopManager">
+     <div class="topline">
+      <div>
+       <h2>
+        Rotating Item Shop
+       </h2>
+       <div class="sub">
+        The shop refreshes daily at 00:00 UTC (6:00 PM CST / 7:00 PM CDT). Players see the reset in their local time.
+       </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+       <button class="secondary" id="refreshForcedShopBtn" type="button">
+        Refresh schedule
+       </button>
+       <button id="forceShopResetBtn" type="button">
+        Force shop reset now
+       </button>
+      </div>
+     </div>
+     <form class="cosmetic-form" id="forceShopForm">
+      <div class="form-grid">
+       <label class="field">
+        Cosmetic to feature
+        <input aria-label="Search cosmetics to force into the shop" autocomplete="off" id="forceShopCosmeticSearch" maxlength="100" placeholder="Search cosmetics by name, ID, type, or rarity…" type="search"/>
+        <select id="forceShopCosmetic" required="">
+        </select>
+       </label>
+       <label class="field">
+        Days in shop
+        <input id="forceShopDays" max="30" min="1" required="" type="number" value="1"/>
+        <span class="dimension">
+         Default is 1 day. Choose 1–30 days.
+        </span>
+       </label>
+      </div>
+      <div class="cosmetic-actions">
+       <button id="forceShopSubmit" type="submit">
+        Force into Item Shop
+       </button>
+      </div>
+      <div aria-live="polite" class="status" id="forceShopStatus">
+      </div>
+      <div class="dimension">
+       A manual reset immediately generates a new random shop for everyone. The normal daily reset remains scheduled for 00:00 UTC.
+      </div>
+     </form>
+     <h3 style="margin:18px 0 8px">
+      Forced shop items
+     </h3>
+     <div class="catalog-grid" id="forcedShopList">
+      <div class="empty">
+       Loading forced items…
+      </div>
+     </div>
+    </section>
+    <section class="cosmetic-manager" id="refundManagement">
+     <div class="topline">
+      <div>
+       <h2>
+        Refund Management
+       </h2>
+       <div class="sub">
+        Restore one player's refund eligibility for one specific cosmetic. This does not issue a refund.
+       </div>
+      </div>
+     </div>
+     <form class="row" id="refundUnlockSearchForm">
+      <input autocomplete="off" id="refundUnlockSearch" maxlength="50" placeholder="Search player username…" type="search"/>
+      <button type="submit">
+       Find player
+      </button>
+     </form>
+     <div aria-live="polite" class="status" id="refundUnlockPlayerStatus">
+     </div>
+     <div class="form-grid" style="margin-top:10px">
+      <label class="field">
+       Player account
+       <select id="refundUnlockPlayer" required="">
+        <option value="">
+         Search for a player first
+        </option>
+       </select>
+      </label>
+      <label class="field">
+       Search cosmetic
+       <input autocomplete="off" id="refundUnlockCosmeticSearch" maxlength="100" placeholder="Search cosmetic name, ID, type, or rarity…" type="search"/>
+      </label>
+      <label class="field">
+       Cosmetic
+       <select id="refundUnlockCosmetic" required="">
+        <option value="">
+         Loading cosmetics…
+        </option>
+       </select>
+      </label>
+     </div>
+     <div class="cosmetic-actions">
+      <button id="refundUnlockBtn" type="button">
+       Restore refund eligibility
+      </button>
+     </div>
+     <div aria-live="polite" class="status" id="refundUnlockStatus">
+     </div>
+    </section>
+    <section class="cosmetic-manager" id="bannedManager">
+     <div class="topline">
+      <div>
+       <h2>
+        Banned players
+       </h2>
+       <div class="sub">
+        Active bans. They update automatically.
+       </div>
+      </div>
+     </div>
+     <div aria-live="polite" class="status" id="bannedStatus">
+     </div>
+     <div class="catalog-grid" id="bannedList">
+     </div>
+    </section>
+    <section class="cosmetic-manager" id="broadcastManager">
+     <div class="topline">
+      <div>
+       <h2>
+        Notifications, announcements &amp; compensation
+       </h2>
+       <div class="sub">
+        Send an in-game announcement or patch notes to every player account. Optionally grant coins to every account at the same time.
+       </div>
+      </div>
+     </div>
+     <form class="cosmetic-form" id="broadcastForm">
+      <div class="form-grid">
+       <label class="field">
+        Announcement title
+        <input id="broadcastTitle" maxlength="100" placeholder="e.g. Update 1.2 — Patch Notes" required=""/>
+       </label>
+       <label class="field">
+        Coins to grant each account
+        <input id="broadcastCoins" max="1000000" min="0" required="" step="1" type="number" value="0"/>
+        <span class="dimension">
+         Use 0 for no compensation. The amount is granted to every existing player profile.
+        </span>
+       </label>
+       <label class="field" style="grid-column:1/-1">
+        Message / patch notes
+        <textarea id="broadcastMessage" maxlength="4000" placeholder="Write your announcement, patch notes, or compensation explanation..." required=""></textarea>
+       </label>
+       <label class="field">
+        Optional announcement image
+        <input accept="image/png,image/jpeg,image/webp" id="broadcastImage" type="file"/>
+        <span class="dimension">
+         PNG, JPG, or WebP · max 4 MB
+        </span>
+       </label>
+      </div>
+      <div class="cosmetic-actions">
+       <button id="broadcastSendBtn" type="submit">
+        Send to all players
+       </button>
+      </div>
+      <div aria-live="polite" class="status" id="broadcastStatus">
+      </div>
+     </form>
+     <h3 style="margin:20px 0 8px">
+      Previously sent announcements
+     </h3>
+     <div class="catalog-grid" id="announcementHistory">
+      <div class="empty">
+       Loading announcements…
+      </div>
+     </div>
+    </section>
+    <section class="cosmetic-manager" id="directNotifyManager">
+     <div class="topline">
+      <div>
+       <h2>Send notification to specific players</h2>
+       <div class="sub">Pick one or more player accounts. Only those accounts receive this notification (and the optional coins).</div>
+      </div>
+     </div>
+     <form class="row" id="dmSearchForm">
+      <input autocomplete="off" id="dmSearch" maxlength="50" placeholder="Search player username…" type="search"/>
+      <button type="submit">Find player</button>
+     </form>
+     <div aria-live="polite" class="status" id="dmSearchStatus"></div>
+     <div class="catalog-grid" id="dmSearchResults"></div>
+     <h3 style="margin:16px 0 8px">Recipients</h3>
+     <div class="stats" id="dmRecipients"><span class="muted">No players selected yet.</span></div>
+     <form class="cosmetic-form" id="dmForm">
+      <div class="form-grid">
+       <label class="field">Notification title
+        <input id="dmTitle" maxlength="100" placeholder="e.g. About your report" required=""/>
+       </label>
+       <label class="field">Coins to grant each recipient
+        <input id="dmCoins" max="1000000" min="0" required="" step="1" type="number" value="0"/>
+        <span class="dimension">Use 0 for no coins.</span>
+       </label>
+       <label class="field" style="grid-column:1/-1">Message
+        <textarea id="dmMessage" maxlength="4000" placeholder="Write the message these players will see…" required=""></textarea>
+       </label>
+       <label class="field">Optional image
+        <input accept="image/png,image/jpeg,image/webp" id="dmImage" type="file"/>
+        <span class="dimension">PNG, JPG, or WebP · max 4 MB</span>
+       </label>
+      </div>
+      <div class="cosmetic-actions">
+       <button id="dmSendBtn" type="submit">Send to selected players</button>
+       <button class="secondary" id="dmClearBtn" type="button">Clear recipients</button>
+      </div>
+      <div aria-live="polite" class="status" id="dmStatus"></div>
+     </form>
+    </section>
+    <div class="notice">
+     Administrative changes are applied directly through protected Supabase functions and recorded in the audit log. Double-check the selected player before applying a change.
+    </div>
+   </section>
+   <footer>
+    HITTA CLIP Admin · Access is checked by Supabase, not just by this page.
+   </footer>
+  </main>
+  <script>
+   (() => {
+  const SUPABASE_URL = 'https://jsvwlikgojpdpnwdphei.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_poJvxl5_FanNyGe2bA7J7g_-tK75X8F';
+  const REDIRECT_URL = location.origin + location.pathname;
+
+  const $ = (id) => document.getElementById(id);
+  const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true }
+  });
+  const sb = robloxBackend(supabaseClient, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+  // ---- Roblox backend: answers the same calls the page already makes ----
+  function robloxBackend(client, url, publishableKey) {
+    async function call(action, params) {
+      try {
+        const { data: signedIn } = await client.auth.getSession();
+        const token = signedIn?.session?.access_token;
+        if (!token) return { data: null, error: { message: 'Sign in again.' } };
+        const res = await fetch(url + '/functions/v1/hitta-roblox-admin', {
+          method: 'POST',
+          headers: { authorization: 'Bearer ' + token, apikey: publishableKey, 'content-type': 'application/json' },
+          body: JSON.stringify({ action, params: params || {} })
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok || body.error) return { data: null, error: { message: body.error || body.message || ('The admin server answered ' + res.status + '. Is the function deployed?') } };
+        return { data: body.data, error: null };
+      } catch (e) {
+        return { data: null, error: { message: 'Could not reach the admin server. Is the function deployed? (' + (e.message || e) + ')' } };
+      }
+    }
+
+    function query(table) {
+      const filters = [];
+      let single = false;
+      const run = async () => {
+        if (table === 'player_profiles') {
+          const id = filters.find(f => f[0] === 'user_id')?.[1];
+          return call('player_owned', { p_target_user_id: id });
+        }
+        const { data, error } = await call('catalog_list');
+        if (error) return { data: null, error };
+        const rows = data.filter(r => filters.every(([k, v]) => String(r[k]) === String(v)))
+          .sort((a, b) => a.price - b.price || String(a.name).localeCompare(String(b.name)));
+        return { data: single ? (rows[0] || null) : rows, error: null };
+      };
+      const builder = {
+        select: () => builder,
+        order: () => builder,
+        eq: (key, value) => { filters.push([key, value]); return builder; },
+        maybeSingle: () => { single = true; return run(); },
+        insert: item => call('catalog_insert', { item }),
+        then: (yes, no) => run().then(yes, no)
+      };
+      return builder;
+    }
+
+    const uploaded = new Map();
+    return {
+      auth: client.auth,
+      rpc: (name, params) => call(name, params),
+      from: table => table === 'admin_users' ? client.from(table) : query(table),
+      storage: {
+        from: () => ({
+          upload: async (path, file) => {
+            try {
+              const png = await toPng(file);
+              const { data, error } = await call('upload_image', { name: path.split('/').pop().replace(/\.\w+$/, ''), data: await base64(png.blob) });
+              if (error) return { error };
+              const anim = file.hittaAnim ? `/${file.hittaAnim.frames}-${file.hittaAnim.cols}-${file.hittaAnim.fps}` : '';
+              uploaded.set(path, `rbx://${data.asset}/${png.w}x${png.h}${anim}`);
+              return { error: null };
+            } catch (e) { return { error: e }; }
+          },
+          getPublicUrl: path => ({ data: { publicUrl: uploaded.get(path) } })
+        })
+      }
+    };
+  }
+
+  function base64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1]);
+      reader.onerror = () => reject(new Error('Could not read the picture.'));
+      reader.readAsDataURL(blob);
+    });
+  }
+  const canvasBlob = canvas => new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('Could not convert the picture.')), 'image/png'));
+  function loadImage(blob) {
+    return new Promise((resolve, reject) => {
+      const img = new Image(), link = URL.createObjectURL(blob);
+      img.onload = () => { URL.revokeObjectURL(link); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(link); reject(new Error('Could not open the picture.')); };
+      img.src = link;
+    });
+  }
+  // Roblox takes PNG, up to 1024 px: SVGs are drawn at 10x, and anything larger is shrunk
+  async function toPng(file) {
+    const img = await loadImage(file);
+    let w = img.naturalWidth, h = img.naturalHeight;
+    if (!w || !h) throw new Error('The picture has no size.');
+    const svg = file.type === 'image/svg+xml';
+    if (svg) { w *= 10; h *= 10; }
+    const k = Math.min(1, 1024 / Math.max(w, h));
+    w = Math.max(1, Math.round(w * k)); h = Math.max(1, Math.round(h * k));
+    if (file.type === 'image/png' && k === 1) return { blob: file, w, h };
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const g = canvas.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, w, h);
+    return { blob: await canvasBlob(canvas), w, h };
+  }
+
+  // Roblox has no GIFs, so the frames are laid out on one picture (up to 64) and the game flips through them
+  async function gifToSheet(file) {
+    if (!window.ImageDecoder) throw new Error('This browser cannot read GIFs. Use Chrome or Edge.');
+    if (file.size > 10 * 1024 * 1024) throw new Error('Use a GIF no larger than 10 MB.');
+    const decoder = new ImageDecoder({ data: await file.arrayBuffer(), type: 'image/gif' });
+    await decoder.tracks.ready;
+    await decoder.completed;
+    const count = decoder.tracks.selectedTrack.frameCount;
+    if (count > 600) throw new Error('That GIF has too many frames (600 at most).');
+    const frames = [];
+    let total = 0;
+    for (let i = 0; i < count; i++) {
+      const { image } = await decoder.decode({ frameIndex: i });
+      frames.push({ image, start: total });
+      total += (image.duration || 100000) / 1e6;
+    }
+    try {
+      if (total > 30) throw new Error('Use a GIF no longer than 30 seconds.');
+      let n = 1, fps = 0;
+      if (count > 1) {
+        fps = Math.min(20, Math.max(1, Math.round(count / total)));
+        n = Math.max(2, Math.round(total * fps));
+        if (n > 64) { n = 64; fps = n / total; }
+      }
+      const cols = Math.ceil(Math.sqrt(n)), rows = Math.ceil(n / cols);
+      const cell = Math.min(512, Math.floor(1024 / cols));
+      const canvas = document.createElement('canvas');
+      canvas.width = cols * cell; canvas.height = rows * cell;
+      const g = canvas.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      for (let i = 0; i < n; i++) {
+        const at = n > 1 ? i / fps : 0;
+        let frame = frames[0].image;
+        for (const f of frames) if (f.start <= at + 1e-4) frame = f.image;
+        const k = Math.min(cell / frame.displayWidth, cell / frame.displayHeight);
+        const w = frame.displayWidth * k, h = frame.displayHeight * k;
+        g.drawImage(frame, (i % cols) * cell + (cell - w) / 2, Math.floor(i / cols) * cell + (cell - h) / 2, w, h);
+      }
+      const out = new File([await canvasBlob(canvas)], file.name.replace(/\.[^.]+$/, '') + '.png', { type: 'image/png' });
+      if (n > 1) out.hittaAnim = { frames: n, cols, fps: Math.round(fps * 1000) / 1000 };
+      return out;
+    } finally {
+      frames.forEach(f => f.image.close());
+      decoder.close();
+    }
+  }
+
+
+  function show(id) { $(id).classList.remove('hidden'); }
+  function hide(id) { $(id).classList.add('hidden'); }
+  function status(id, message, isError = false) {
+    $(id).textContent = message || '';
+    $(id).classList.toggle('error', !!isError);
+  }
+  function safeText(value) {
+    return value == null ? '' : String(value);
+  }
+  function renderPlayer(player) {
+    const card = document.createElement('article');
+    card.className = 'player';
+    if (player.__virtualStarter) card.style.borderColor = '#4b6b9b';
+
+    const head = document.createElement('div');
+    head.className = 'player-head';
+    const identity = document.createElement('div');
+    const username = document.createElement('div');
+    username.className = 'username';
+    username.textContent = safeText(player.username || 'Unnamed player');
+    const uid = document.createElement('div');
+    uid.className = 'muted';
+    uid.textContent = safeText(player.user_id);
+    identity.append(username, uid);
+    const notifyBtn = document.createElement('button');
+    notifyBtn.type = 'button'; notifyBtn.className = 'secondary'; notifyBtn.textContent = 'Send notification';
+    notifyBtn.addEventListener('click', () => window.hittaAddDmRecipient(player.user_id, player.username));
+    head.append(identity, notifyBtn);
+
+    const stats = document.createElement('div');
+    stats.className = 'stats';
+    const progression = player.progression || {};
+    const addStat = (label, value) => {
+      const el = document.createElement('span');
+      el.className = 'stat';
+      el.textContent = label + ': ' + safeText(value);
+      stats.append(el);
+      return el;
+    };
+    addStat('Coins', player.coins);
+    addStat('Level', progression.level ?? 1);
+    addStat('XP', progression.xp ?? 0);
+    addStat('Prestige', progression.prestige ?? 0);
+    const skinsStat = addStat('Skins', Array.isArray(player.owned?.skin) ? player.owned.skin.length : 0);
+    const pickaxesStat = addStat('Pickaxes', Array.isArray(player.owned?.pickaxe) ? player.owned.pickaxe.length : 0);
+
+    if (player.pending) addStat('Changes waiting for the game', player.pending);
+
+    card.append(head, stats);
+
+    const controls = document.createElement('section');
+    controls.className = 'editbox';
+    controls.innerHTML = `
+      <strong>Manage coins</strong>
+      <div class="editgrid">
+        <label>Amount of coins<input class="coinAmount" type="number" min="1" step="1" placeholder="e.g. 500"></label>
+      </div>
+      <div class="actions">
+        <button type="button" class="addCoinsBtn">Add coins</button>
+        <button type="button" class="removeCoinsBtn danger">Remove coins</button>
+      </div>
+      <div class="editbox">
+        <strong>Manage cosmetics</strong>
+        <div class="editgrid">
+          <label>Cosmetic type<select class="itemType"><option value="all">Skins + pickaxes + emotes + shoes</option><option value="skin">Skin</option><option value="pickaxe">Pickaxe</option><option value="emote">Emote</option><option value="shoes">Shoes</option></select></label>
+          <label>Search cosmetic<input class="itemSearch" type="search" maxlength="100" placeholder="Search skins, pickaxes, emotes, or shoes by name, ID, or rarity…" autocomplete="off"></label>
+          <label>Cosmetic<select class="itemId"></select></label>
+        </div>
+        <div class="muted itemMatchCount"></div>
+        <div class="actions">
+          <button type="button" class="unlockBtn">Unlock cosmetic</button>
+          <button type="button" class="removeItemBtn danger">Remove cosmetic</button>
+        </div>
+      </div>
+      <div class="editbox">
+        <strong>Manage progression</strong>
+        <div class="editgrid">
+          <label>XP (0–999)<input class="xpValue" type="number" min="0" max="999" step="1" value="${Number(progression.xp ?? 0)}"></label>
+          <label>Level<input class="levelValue" type="number" min="1" max="1000" step="1" value="${Number(progression.level ?? 1)}"></label>
+          <label>Prestige (0–11)<input class="prestigeValue" type="number" min="0" max="11" step="1" value="${Number(progression.prestige ?? 0)}"></label>
+        </div>
+        <div class="actions"><button type="button" class="saveProgressBtn">Save progression</button></div>
+      </div>
+      <div class="editbox">
+        <strong>Bulk account actions</strong>
+        <div class="sub">Unlock every catalog cosmetic (including temporarily disabled ones), unlock only certain types, or reset this account completely.</div>
+        <div class="bulk-actions">
+          <button type="button" class="unlockAllBtn">Unlock all cosmetics (incl. disabled)</button>
+          <button type="button" class="removeAllBtn danger">Remove all / Reset account</button>
+          <button type="button" class="unlockCosmeticsByTypeBtn">Unlock cosmetics by type</button>
+          <button type="button" class="removeCosmeticsOnlyBtn danger">Remove cosmetics only</button>
+        </div>
+      </div>
+      <div class="admin-feature-box giftingLockBox">
+        <strong>Manage gifting lock for this player's friends</strong>
+        <div class="sub">Search by username. Select a friend to remove or restore their gifting lock.</div>
+        <label class="field" style="margin-top:10px">Search friends<input class="giftingFriendSearch" type="search" maxlength="50" placeholder="Search friends by username…" autocomplete="off"></label>
+        <label class="field" style="margin-top:10px">Friend<select class="giftingFriendSelect"><option value="">Load friends first</option></select></label>
+        <div class="actions"><button type="button" class="unlockGiftingBtn">Remove gifting lock</button><button type="button" class="lockGiftingBtn secondary">Put gifting lock back</button><button type="button" class="bypassDailyGiftLimitBtn secondary">Bypass Daily Gift Limit (+3 gifts)</button></div>
+        <div class="status giftingLockStatus" aria-live="polite"></div>
+      </div>
+      <div class="status editStatus" aria-live="polite"></div>`;
+    card.append(controls);
+
+        const giftBox = document.createElement('section');
+    giftBox.className = 'editbox';
+    giftBox.innerHTML = `
+      <strong>Send gift</strong>
+      <div class="sub">Free gift. The player sees "an admin has sent you a gift" with your optional message.</div>
+      <div class="editgrid">
+        <label>Search gift<input class="giftSearch" type="search" maxlength="100" placeholder="Search by name, ID, type, or rarity…" autocomplete="off"></label>
+        <label>Cosmetic<select class="giftItem"></select></label>
+        <label style="grid-column:1/-1">Message (optional, max 200 characters)<input class="giftMsg" type="text" maxlength="200" placeholder="e.g. Thanks for playing!"></label>
+      </div>
+      <div class="muted giftMatchCount"></div>
+      <div class="actions"><button type="button" class="giftBtn">Send gift</button></div>
+      <div class="status giftStatus" aria-live="polite"></div>`;
+    const giftSelect = giftBox.querySelector('.giftItem');
+    const giftSearch = giftBox.querySelector('.giftSearch');
+    const giftMatchCount = giftBox.querySelector('.giftMatchCount');
+    const giftCatalog = catalogItems.filter(i => ['skin','pickaxe','emote','shoes'].includes(i.type));
+    function fillGiftItems() {
+      const q = giftSearch.value.trim().toLowerCase();
+      const matches = giftCatalog.filter(i => !q || [i.name,i.id,i.type,i.rarity,i.description].some(v => String(v || '').toLowerCase().includes(q)));
+      const previous = giftSelect.value;
+      giftSelect.replaceChildren();
+      matches.forEach(i => {
+        const o = document.createElement('option');
+        o.value = i.type + ':' + i.id;
+        const owned = playerAlreadyOwnGift(i.type, i.id);
+        o.textContent = `${i.name} · ${i.type} · ${i.rarity}${i.active === false ? ' (disabled)' : ''}${owned ? ' · OWNED' : ''}`;
+        o.disabled = owned;
+        giftSelect.append(o);
+      });
+      if (!matches.length) { const o = document.createElement('option'); o.value = ''; o.disabled = true; o.selected = true; o.textContent = 'No matching cosmetics'; giftSelect.append(o); }
+      if (matches.some(i => i.type + ':' + i.id === previous)) giftSelect.value = previous;
+      giftMatchCount.textContent = `${matches.length} cosmetic${matches.length === 1 ? '' : 's'} found`;
+      updateGiftSelectionState();
+    }
+    giftSearch.addEventListener('input', fillGiftItems);
+    fillGiftItems();
+    function giftOwnedIds(type) {
+      const owned = player.owned || {};
+      const typeAliases = {
+        skin: ['skin', 'skins'],
+        pickaxe: ['pickaxe', 'pickaxes'],
+        emote: ['emote', 'emotes'],
+        shoes: ['shoes', 'shoe']
+      };
+      const keys = typeAliases[type] || [type];
+      const values = keys.flatMap(key => {
+        const value = owned[key];
+        if (Array.isArray(value)) return value;
+        if (value && typeof value === 'object') return Object.entries(value).filter(([,v]) => !!v).map(([k]) => k);
+        return value == null ? [] : [value];
+      });
+      return new Set(values.map(item => String(item && typeof item === 'object'
+        ? (item.id ?? item.cosmetic_id ?? item.item_id ?? item.cosmeticId ?? '')
+        : item).trim()).filter(Boolean));
+    }
+    function playerAlreadyOwnGift(type, id) {
+      return giftOwnedIds(type).has(String(id));
+    }
+    function updateGiftSelectionState() {
+      const [type, ...rest] = giftSelect.value.split(':');
+      const id = rest.join(':');
+      const owned = !!id && playerAlreadyOwnGift(type, id);
+      const sendButton = giftBox.querySelector('.giftBtn');
+      sendButton.disabled = owned || !id;
+      const statusEl = giftBox.querySelector('.giftStatus');
+      if (owned) statusText(statusEl, `Already owned: ${player.username || 'This player'} has this ${type}. Gifts of owned items are blocked.`, true);
+      else if (id) statusText(statusEl, 'Ready to send gift.');
+    }
+    giftSelect.addEventListener('change', updateGiftSelectionState);
+    giftBox.querySelector('.giftBtn').addEventListener('click', async () => {
+      const [type, ...rest] = giftSelect.value.split(':');
+      const id = rest.join(':');
+      const msgInput = giftBox.querySelector('.giftMsg');
+      const statusEl = giftBox.querySelector('.giftStatus');
+      if (!id) return statusText(statusEl, 'Choose a cosmetic first.', true);
+      if (playerAlreadyOwnGift(type, id)) {
+        updateGiftSelectionState();
+        return statusText(statusEl, `Denied: ${player.username || 'This player'} already owns this ${type}.`, true);
+      }
+      if (!(await immersiveConfirm(`Send ${giftSelect.selectedOptions[0].textContent} to ${player.username || 'this player'} as a free gift?`))) return;
+      const btn = giftBox.querySelector('.giftBtn'); btn.disabled = true; statusText(statusEl, 'Sending gift…');
+      try {
+        const { error } = await sb.rpc('hitta_admin_send_gift', {
+          p_target_user_id: player.user_id,
+          p_item_type: type,
+          p_item_id: id,
+          p_message: msgInput.value.trim() || null
+        });
+        if (error) throw error;
+        // Pull the latest ownership from the database (picks up anything else that changed)...
+        try {
+          const { data: freshProfile, error: ownershipError } = await sb
+            .from('player_profiles')
+            .select('owned')
+            .eq('user_id', player.user_id)
+            .maybeSingle();
+          if (!ownershipError && freshProfile && freshProfile.owned && typeof freshProfile.owned === 'object') {
+            player.owned = freshProfile.owned;
+          }
+        } catch (_) { /* fall through to the local update below */ }
+        // ...then always mark the gifted item as owned locally. The gift RPC succeeded, so the
+        // dropdown must show it as owned right away even if the profile row hasn't caught up yet.
+        markOwnedLocally(type, id);
+        refreshOwnershipViews();
+        // Jump to the first cosmetic they don't own yet, so the next gift is one click away.
+        const firstAvailable = [...giftSelect.options].find(o => !o.disabled && o.value);
+        if (firstAvailable) giftSelect.value = firstAvailable.value;
+        updateGiftSelectionState();
+        statusText(statusEl, `Gift sent. ${player.username || 'The player'} now shows as owning this ${type}.`);
+        msgInput.value = '';
+      } catch (error) {
+        statusText(statusEl, error.message || 'Could not send gift.', true);
+        btn.disabled = false;
+      }
+    });
+    function markOwnedLocally(type, id) {
+      if (playerAlreadyOwnGift(type, id)) return;
+      player.owned = player.owned && typeof player.owned === 'object' ? { ...player.owned } : {};
+      const aliases = { skin: ['skin', 'skins'], pickaxe: ['pickaxe', 'pickaxes'], emote: ['emote', 'emotes'], shoes: ['shoes', 'shoe'] }[type] || [type];
+      // Write to whichever key this profile already uses, otherwise the singular type key.
+      const key = aliases.find(k => player.owned[k] != null) || type;
+      const current = player.owned[key];
+      if (current && typeof current === 'object' && !Array.isArray(current)) {
+        player.owned[key] = { ...current, [id]: true };
+      } else {
+        const ids = Array.isArray(current) ? current.slice() : current == null ? [] : [current];
+        ids.push(id);
+        player.owned[key] = ids;
+      }
+    }
+    function refreshOwnershipViews() {
+      fillGiftItems();          // gift dropdown: item now tagged OWNED and disabled
+      fillItems();              // manage-cosmetics dropdown: OWNED tags refresh too
+      skinsStat.textContent = 'Skins: ' + giftOwnedIds('skin').size;
+      pickaxesStat.textContent = 'Pickaxes: ' + giftOwnedIds('pickaxe').size;
+    }
+    updateGiftSelectionState();
+    card.append(giftBox);
+
+    const typeSelect = controls.querySelector('.itemType');
+    const itemSelect = controls.querySelector('.itemId');
+    const itemSearch = controls.querySelector('.itemSearch');
+    const itemCount = controls.querySelector('.itemMatchCount');
+    function fillItems() {
+      const type = typeSelect.value, q = itemSearch.value.trim().toLowerCase();
+      const items = catalogItems.filter(i => (i.type==='skin'||i.type==='pickaxe'||i.type==='emote'||i.type==='shoes') && (type==='all'||i.type===type) && (!q || [i.name,i.id,i.type,i.rarity,i.description].some(v => String(v||'').toLowerCase().includes(q))));
+      const previousItem = itemSelect.value;
+      itemSelect.replaceChildren();
+      items.forEach(i => { const o=document.createElement('option'); o.value=i.type+':'+i.id; o.textContent=`${i.name} · ${i.type} · ${i.rarity}${i.active===false?' (disabled)':''}${playerAlreadyOwnGift(i.type,i.id)?' · OWNED':''}`; itemSelect.append(o); });
+      if (items.some(i => i.type+':'+i.id === previousItem)) itemSelect.value = previousItem;
+      if (!items.length) { const o=document.createElement('option'); o.value=''; o.disabled=true; o.selected=true; o.textContent='No matching cosmetics'; itemSelect.append(o); }
+      itemCount.textContent = `${items.length} match${items.length===1?'':'es'}`;
+    }
+    const pickedItem = () => { const [t,...r]=itemSelect.value.split(':'); const id=r.join(':'); return { type:t, id, item:catalogItems.find(x=>x.type===t&&x.id===id) }; };
+    typeSelect.addEventListener('change', fillItems);
+    itemSearch.addEventListener('input', fillItems);
+    fillItems();
+
+    const editStatus = controls.querySelector('.editStatus');
+    const runAction = async (action, args = {}) => {
+      const buttons = controls.querySelectorAll('button');
+      buttons.forEach(button => button.disabled = true);
+      statusText(editStatus, 'Applying change…');
+      try {
+        let rpcResult;
+        if ((action === 'unlock_cosmetic' || action === 'remove_cosmetic') && args.itemType === 'shoes') {
+          rpcResult = await sb.rpc('hitta_admin_update_player_shoes', {
+            p_target_user_id: player.user_id,
+            p_action: action,
+            p_item_id: args.itemId ?? null
+          });
+        } else {
+          rpcResult = await sb.rpc('hitta_admin_update_player', {
+            p_target_user_id: player.user_id,
+            p_action: action,
+            p_amount: args.amount ?? null,
+            p_item_type: args.itemType ?? null,
+            p_item_id: args.itemId ?? null,
+            p_xp: args.xp ?? null,
+            p_level: args.level ?? null,
+            p_prestige: args.prestige ?? null
+          });
+        }
+        const { error } = rpcResult;
+        if (error) throw error;
+        await refreshSearch(player.user_id, 'Saved. The game applies it within seconds, or the next time they join.');
+
+      } catch (error) {
+        statusText(editStatus, error.message || 'Could not apply this change.', true);
+        status('searchStatus', error.message || 'Could not refresh player details.', true);
+      } finally {
+        buttons.forEach(button => button.disabled = false);
+      }
+    };
+    controls.querySelector('.addCoinsBtn').addEventListener('click', async () => {
+      const amount = Number(controls.querySelector('.coinAmount').value);
+      if (!Number.isSafeInteger(amount) || amount <= 0) return statusText(editStatus, 'Enter a positive whole-number coin amount.', true);
+      if (await immersiveConfirm(`Add ${amount} coins to ${player.username || 'this player'}?`)) runAction('add_coins', { amount });
+    });
+    controls.querySelector('.removeCoinsBtn').addEventListener('click', async () => {
+      const amount = Number(controls.querySelector('.coinAmount').value);
+      if (!Number.isSafeInteger(amount) || amount <= 0) return statusText(editStatus, 'Enter a positive whole-number coin amount.', true);
+      if (await immersiveConfirm(`Remove ${amount} coins from ${player.username || 'this player'}?`)) runAction('remove_coins', { amount });
+    });
+    controls.querySelector('.unlockBtn').addEventListener('click', async () => {
+      const {type,id,item}=pickedItem(); if(!id) return statusText(editStatus,'Choose a cosmetic first.',true);
+      if (await immersiveConfirm(`Unlock ${item?.name||id} for ${player.username||'this player'}?`)) runAction('unlock_cosmetic',{itemType:type,itemId:id});
+    });
+    controls.querySelector('.removeItemBtn').addEventListener('click', async () => {
+      const {type,id,item}=pickedItem(); if(!id) return statusText(editStatus,'Choose a cosmetic first.',true);
+      if (await immersiveConfirm(`Remove ${item?.name||id} from ${player.username||'this player'}?`)) runAction('remove_cosmetic',{itemType:type,itemId:id});
+    });
+    controls.querySelector('.saveProgressBtn').addEventListener('click', async () => {
+      const xp = Number(controls.querySelector('.xpValue').value);
+      const level = Number(controls.querySelector('.levelValue').value);
+      const prestige = Number(controls.querySelector('.prestigeValue').value);
+      if (![xp, level, prestige].every(Number.isSafeInteger) || xp < 0 || xp > 999 || level < 1 || level > 1000 || prestige < 0 || prestige > 11) return statusText(editStatus, 'Check XP, level, and prestige values.', true);
+      if (await immersiveConfirm(`Set ${player.username || 'this player'} to Prestige ${prestige}, Level ${level}, ${xp} XP?`)) runAction('set_progression', { xp, level, prestige });
+    });
+    const runBulkAction = async (action) => {
+      const buttons = controls.querySelectorAll('button');
+      buttons.forEach(button => button.disabled = true);
+      statusText(editStatus, 'Applying account action…');
+      try {
+        const { error } = await sb.rpc('hitta_admin_bulk_player_action', {
+          p_target_user_id: player.user_id,
+          p_action: action
+        });
+        if (error) throw error;
+        await refreshSearch(player.user_id, 'Saved. The game applies it within seconds, or the next time they join.');
+
+      } catch (error) {
+        statusText(editStatus, error.message || 'Could not apply this action.', true);
+      } finally {
+        buttons.forEach(button => button.disabled = false);
+      }
+    };
+    controls.querySelector('.unlockAllBtn').addEventListener('click', async () => {
+      const count = catalogItems.filter(item => ['skin','pickaxe','emote','shoes'].includes(item.type)).length;
+      if (!(await immersiveConfirm(`Unlock all ${count} catalog cosmetics for ${player.username || 'this player'}, including temporarily disabled ones?`))) return;
+      // Uses the by-type unlock RPC with every type so disabled cosmetics are included too.
+      const buttons = controls.querySelectorAll('button');
+      buttons.forEach(button => button.disabled = true);
+      statusText(editStatus, 'Unlocking all cosmetics…');
+      try {
+        const { data, error } = await sb.rpc('hitta_admin_unlock_player_cosmetics', { p_target_user_id: player.user_id, p_types: ['skin','pickaxe','emote','shoes'] });
+        if (error) throw error;
+        const n = Number(data?.unlocked || 0), f = Number(data?.failed || 0);
+        if (f) console.warn('Unlock all failures:', data?.errors);
+        await refreshSearch(player.user_id, `Unlocked ${n} cosmetic(s).` + (f ? ` ${f} skipped (already owned or failed, see the browser console).` : ''));
+      } catch (error) {
+        statusText(editStatus, error.message || 'Could not unlock all cosmetics.', true);
+      } finally {
+        buttons.forEach(button => button.disabled = false);
+      }
+    });
+    controls.querySelector('.removeAllBtn').addEventListener('click', async () => {
+      if (!(await immersiveConfirm(`WARNING: This will set ${player.username || 'this player'} to 0 coins, remove all non-starter cosmetics, and reset XP, level, and prestige. This cannot be undone. Continue?`))) return;
+      const typed = await immersivePrompt('Type RESET ACCOUNT to confirm this destructive action:');
+      if (typed === 'RESET ACCOUNT') runBulkAction('remove_all');
+      else statusText(editStatus, 'Account reset cancelled.');
+    });
+    // Unlock cosmetics by type: same checkbox modal as "Remove cosmetics only", unlocks every item (active or disabled) of the chosen types.
+    controls.querySelector('.unlockCosmeticsByTypeBtn').addEventListener('click', async () => {
+      const typeCount=t=>catalogItems.filter(i=>i.type===t).length;
+      const modal=document.createElement('div');modal.className='admin-cosmetic-modal';
+      modal.innerHTML=`<div class="admin-cosmetic-modal-card" role="dialog" aria-modal="true" aria-labelledby="unlockCosmeticTitle"><h3 id="unlockCosmeticTitle">Unlock cosmetics by type</h3><p class="removeCosmeticsTarget"></p><label class="removeCosmeticsSelectAllRow"><input type="checkbox" class="unlockCosmeticsSelectAll"><strong>Select all categories</strong></label><div class="admin-cosmetic-options"><label><input type="checkbox" value="skin" class="unlockCosmeticType"> Skins (${typeCount('skin')})</label><label><input type="checkbox" value="pickaxe" class="unlockCosmeticType"> Pickaxes (${typeCount('pickaxe')})</label><label><input type="checkbox" value="shoes" class="unlockCosmeticType"> Shoes (${typeCount('shoes')})</label><label><input type="checkbox" value="emote" class="unlockCosmeticType"> Emotes (${typeCount('emote')})</label></div><div class="status unlockCosmeticsModalStatus"></div><div class="admin-cosmetic-modal-actions"><button type="button" class="unlockCosmeticsConfirm">Unlock</button><button type="button" class="unlockCosmeticsCancel secondary">Cancel</button></div></div>`;
+      document.body.append(modal);
+      modal.querySelector('.removeCosmeticsTarget').textContent=`Unlocks every cosmetic of the selected types for ${player.username||'this player'}, including temporarily disabled ones. Items they already own are skipped. Coins and progression are not changed.`;
+      const boxes=[...modal.querySelectorAll('.unlockCosmeticType')],all=modal.querySelector('.unlockCosmeticsSelectAll'),msg=modal.querySelector('.unlockCosmeticsModalStatus'),close=()=>modal.remove();
+      all.addEventListener('change',()=>boxes.forEach(cb=>cb.checked=all.checked));boxes.forEach(cb=>cb.addEventListener('change',()=>all.checked=boxes.every(x=>x.checked)));
+      modal.querySelector('.unlockCosmeticsCancel').addEventListener('click',close);modal.addEventListener('click',e=>{if(e.target===modal)close();});
+      modal.querySelector('.unlockCosmeticsConfirm').addEventListener('click',async()=>{
+        const selected=boxes.filter(cb=>cb.checked).map(cb=>cb.value);
+        if(!selected.length){statusText(msg,'Select at least one cosmetic category.',true);return;}
+        const b=modal.querySelector('.unlockCosmeticsConfirm');b.disabled=true;statusText(msg,'Unlocking selected cosmetics…');
+        try{const {data,error}=await sb.rpc('hitta_admin_unlock_player_cosmetics',{p_target_user_id:player.user_id,p_types:selected});if(error)throw error;
+          close();const n=Number(data?.unlocked||0),f=Number(data?.failed||0);
+          await refreshSearch(player.user_id,`Unlocked ${n} cosmetic(s) for ${player.username||'player'}.`+(f?` ${f} could not be unlocked (see the browser console).`:''));
+          if(f)console.warn('Unlock by type failures:',data?.errors);}
+        catch(e){statusText(msg,e.message||'Could not unlock cosmetics.',true);b.disabled=false;}
+      });
+    });
+    // Remove cosmetics only: custom checkbox modal, exact REMOVE confirmation, dedicated backend RPC.
+    controls.querySelector('.removeCosmeticsOnlyBtn').addEventListener('click', async () => {
+      const modal=document.createElement('div');modal.className='admin-cosmetic-modal';
+      modal.innerHTML=`<div class="admin-cosmetic-modal-card" role="dialog" aria-modal="true" aria-labelledby="removeCosmeticTitle"><h3 id="removeCosmeticTitle">Remove cosmetics only</h3><p class="removeCosmeticsTarget"></p><label class="removeCosmeticsSelectAllRow"><input type="checkbox" class="removeCosmeticsSelectAll"><strong>Select all categories</strong></label><div class="admin-cosmetic-options"><label><input type="checkbox" value="skin" class="removeCosmeticType"> Skins</label><label><input type="checkbox" value="pickaxe" class="removeCosmeticType"> Pickaxes</label><label><input type="checkbox" value="shoes" class="removeCosmeticType"> Shoes</label><label><input type="checkbox" value="emote" class="removeCosmeticType"> Emotes</label></div><div class="status removeCosmeticsModalStatus"></div><div class="admin-cosmetic-modal-actions"><button type="button" class="removeCosmeticsConfirm danger">Continue</button><button type="button" class="removeCosmeticsCancel secondary">Cancel</button></div></div>`;
+      document.body.append(modal);modal.querySelector('.removeCosmeticsTarget').textContent=`This removes selected cosmetics from ${player.username||'this player'} without changing XP, level, prestige, coins, or other account progression.`;const boxes=[...modal.querySelectorAll('.removeCosmeticType')],all=modal.querySelector('.removeCosmeticsSelectAll'),close=()=>modal.remove();
+      all.addEventListener('change',()=>boxes.forEach(cb=>cb.checked=all.checked));boxes.forEach(cb=>cb.addEventListener('change',()=>all.checked=boxes.every(x=>x.checked)));modal.querySelector('.removeCosmeticsCancel').addEventListener('click',close);modal.addEventListener('click',e=>{if(e.target===modal)close();});
+      modal.querySelector('.removeCosmeticsConfirm').addEventListener('click',async()=>{const selected=boxes.filter(cb=>cb.checked).map(cb=>cb.value);if(!selected.length){statusText(modal.querySelector('.removeCosmeticsModalStatus'),'Select at least one cosmetic category.',true);return;}const typed=await immersivePrompt('This permanently removes the selected cosmetic categories from this account. Type REMOVE to confirm:');if(typed!=='REMOVE'){statusText(modal.querySelector('.removeCosmeticsModalStatus'),'Removal cancelled.');return;}const b=modal.querySelector('.removeCosmeticsConfirm');b.disabled=true;statusText(modal.querySelector('.removeCosmeticsModalStatus'),'Removing selected cosmetics…');try{const {error}=await sb.rpc('hitta_admin_remove_player_cosmetics',{p_target_user_id:player.user_id,p_types:selected});if(error)throw error;close();await refreshSearch(player.user_id,`Selected cosmetics removed from ${player.username||'player'}. Progression and currency were preserved.`);}catch(e){statusText(modal.querySelector('.removeCosmeticsModalStatus'),e.message||'Could not remove cosmetics.',true);b.disabled=false;}});
+    });
+    // Friends gifting-lock controls. Backend RPCs are admin-protected and require the accompanying migration.
+    const giftingBox=controls.querySelector('.giftingLockBox'),giftingSearch=giftingBox.querySelector('.giftingFriendSearch'),giftingSelect=giftingBox.querySelector('.giftingFriendSelect'),giftingStatus=giftingBox.querySelector('.giftingLockStatus');let giftingFriends=[];
+    const giftingFriendId=f=>f?.user_id??f?.friend_user_id??f?.id??f?.friend_id??f?.target_user_id??null;
+    const populateGiftingFriends=()=>{const q=giftingSearch.value.trim().toLowerCase();const list=giftingFriends.filter(f=>giftingFriendId(f)&&(!q||String(f.username||f.name||'').toLowerCase().includes(q)));giftingSelect.replaceChildren();list.forEach(f=>{const o=document.createElement('option');o.value=String(giftingFriendId(f));o.textContent=f.username||f.name||'Player';giftingSelect.append(o);});if(!list.length){const o=document.createElement('option');o.value='';o.textContent='No matching friends';giftingSelect.append(o);} };
+    giftingSearch.addEventListener('input',populateGiftingFriends);
+    const loadGiftingFriends=async()=>{statusText(giftingStatus,'Loading friends…');giftingSelect.replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Loading friends…';giftingSelect.append(placeholder);try{if(!player.user_id)throw new Error('Selected player profile is missing its user ID.');const {data,error}=await sb.rpc('hitta_admin_list_player_friends',{p_target_user_id:player.user_id});if(error)throw error;const raw=Array.isArray(data)?data:(Array.isArray(data?.friends)?data.friends:[]);giftingFriends=raw.filter(f=>giftingFriendId(f));populateGiftingFriends();statusText(giftingStatus,`${giftingFriends.length} friend(s) loaded. Search and select a username.`);}catch(e){giftingFriends=[];populateGiftingFriends();statusText(giftingStatus,e.message||'Could not load friends.',true);}};
+    loadGiftingFriends();
+    const setGiftingLock=async locked=>{const friendId=giftingSelect.value;if(!friendId)return statusText(giftingStatus,'Select a friend first.',true);const friend=giftingFriends.find(f=>String(giftingFriendId(f))===String(friendId));const label=friend?.username||friend?.name||'this friend';if(!(await immersiveConfirm(`${locked?'Put the 48-hour gifting lock back on':'Remove the 48-hour gifting lock for'} ${label}? The daily 3-gift limit is not changed.`)))return;const b=giftingBox.querySelector(locked?'.lockGiftingBtn':'.unlockGiftingBtn');b.disabled=true;statusText(giftingStatus,locked?'Restoring the 48-hour gifting lock…':'Removing the 48-hour gifting lock…');try{const {error}=await sb.rpc('hitta_admin_set_gifting_bypasses',{p_target_user_id:player.user_id,p_friend_user_id:friendId,p_friend_lock_bypass:!locked,p_daily_limit_bypass:false});if(error)throw error;statusText(giftingStatus,locked?`48-hour gifting lock restored for ${label}.`:`48-hour gifting lock removed for ${label}. Daily gift limit remains 3.`);}catch(e){statusText(giftingStatus,e.message||'Could not update gifting lock.',true);}finally{b.disabled=false;}};
+    giftingBox.querySelector('.unlockGiftingBtn').addEventListener('click',()=>setGiftingLock(false));giftingBox.querySelector('.lockGiftingBtn').addEventListener('click',()=>setGiftingLock(true));
+    giftingBox.querySelector('.bypassDailyGiftLimitBtn').addEventListener('click',async()=>{if(!player.user_id)return statusText(giftingStatus,'Selected player profile is missing its user ID.',true);if(!(await immersiveConfirm('Grant this player an additional global batch of 3 gifts? These gifts can be sent to any friends. The 48-hour friendship lock is not bypassed.')))return;const b=giftingBox.querySelector('.bypassDailyGiftLimitBtn');b.disabled=true;statusText(giftingStatus,'Granting an additional 3-gift batch…');try{const {error}=await sb.rpc('hitta_admin_grant_extra_gifts',{p_target_user_id:player.user_id,p_extra_gifts:3});if(error)throw error;statusText(giftingStatus,'Granted 3 additional global gifts. They can be sent to any eligible friend; the 48-hour lock still applies.');}catch(e){statusText(giftingStatus,e.message||'Could not grant extra gifts. The required Supabase function may not be installed yet.',true);}finally{b.disabled=false;}});
+    const banBox=document.createElement('section');banBox.className='editbox';
+    banBox.innerHTML=`<strong>Ban player</strong>
+    <div class="sub banCurrent">Checking ban status…</div>
+    <div class="editgrid">
+      <label>Duration<select class="banDuration">
+        <option value="60">1 hour</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440" selected>1 day</option><option value="4320">3 days</option><option value="10080">7 days</option><option value="20160">14 days</option><option value="43200">30 days</option><option value="129600">90 days</option><option value="custom">Custom…</option><option value="permanent">Permanent</option>
+      </select></label>
+      <label class="banCustomWrap" style="display:none">Custom length (hours)<input class="banCustom" type="number" min="1" max="87600" step="1" value="48"></label>
+      <label style="grid-column:1/-1">Reason (shown to the player)<input class="banReason" maxlength="200" placeholder="e.g. Cheating"></label>
+    </div>
+    <div class="actions"><button type="button" class="banBtn danger">Ban player</button><button type="button" class="unbanBtn secondary">Unban</button></div>
+    <div class="status banStatus" aria-live="polite"></div>`;
+    card.append(banBox);
+    const banSel=banBox.querySelector('.banDuration'),banCustom=banBox.querySelector('.banCustom'),banStatus=banBox.querySelector('.banStatus'),banCurrent=banBox.querySelector('.banCurrent');
+    banSel.addEventListener('change',()=>{banBox.querySelector('.banCustomWrap').style.display=banSel.value==='custom'?'':'none';});
+    const refreshBan=async()=>{
+      if(!banBox.isConnected){liveBanUpdaters.delete(player.user_id);return;}
+      try{const {data,error}=await sb.rpc('hitta_admin_get_ban',{p_target_user_id:player.user_id});if(error)throw error;banCurrent.textContent=describeBan(data);banCurrent.style.color=data?'#ff9b9b':'';}
+      catch(e){banCurrent.textContent='Could not read ban status: '+(e.message||e);}
+    };
+    liveBanUpdaters.set(player.user_id,refreshBan);refreshBan();
+    banBox.querySelector('.banBtn').addEventListener('click',async()=>{
+      let minutes=null,permanent=false,label;
+      if(banSel.value==='permanent'){permanent=true;label='PERMANENTLY';}
+      else if(banSel.value==='custom'){const h=Number(banCustom.value);if(!Number.isSafeInteger(h)||h<1||h>87600)return statusText(banStatus,'Enter 1 to 87,600 hours.',true);minutes=h*60;label='for '+h+' hour(s)';}
+      else{minutes=Number(banSel.value);label='for '+banSel.selectedOptions[0].textContent;}
+      if(!(await immersiveConfirm(`Ban ${player.username||'this player'} ${label}? They are removed from any match or lobby within a few seconds and cannot play until the ban ends.`)))return;
+      if(permanent&&(await immersivePrompt('Type BAN to confirm a PERMANENT ban:'))!=='BAN')return statusText(banStatus,'Ban cancelled.');
+      const b=banBox.querySelector('.banBtn');b.disabled=true;statusText(banStatus,'Applying ban…');
+      try{const {error}=await sb.rpc('hitta_admin_ban_player',{p_target_user_id:player.user_id,p_duration_minutes:minutes,p_permanent:permanent,p_reason:banBox.querySelector('.banReason').value.trim()||null});if(error)throw error;
+        statusText(banStatus,'Player banned.');await refreshBan();loadBannedList();}
+      catch(e){statusText(banStatus,e.message||'Could not ban player.',true);}finally{b.disabled=false;}
+    });
+    banBox.querySelector('.unbanBtn').addEventListener('click',async()=>{
+      if(!(await immersiveConfirm(`Unban ${player.username||'this player'}? They can play again within a few seconds.`)))return;
+      try{const {error}=await sb.rpc('hitta_admin_unban_player',{p_target_user_id:player.user_id});if(error)throw error;statusText(banStatus,'Player unbanned.');await refreshBan();loadBannedList();}
+      catch(e){statusText(banStatus,e.message||'Could not unban.',true);}
+    });
+    return card;
+  }
+
+  function statusText(element, message, isError = false) {
+    element.textContent = message || '';
+    element.classList.toggle('error', !!isError);
+  }
+
+  let catalogItems = [];
+  const liveBanUpdaters=new Map();
+  function describeBan(b){if(!b||!b.banned)return 'Not banned.';const why=b.reason?' · Reason: '+b.reason:'';return b.permanent?'PERMANENTLY BANNED'+why:'Banned until '+new Date(b.expires_at).toLocaleString()+why;}
+  async function loadBannedList(){
+    const host=$('bannedList');if(!host)return;
+    try{const {data,error}=await sb.rpc('hitta_admin_list_bans');if(error)throw error;host.replaceChildren();
+      if(!Array.isArray(data)||!data.length){host.innerHTML='<div class="empty">No players are currently banned.</div>';return;}
+      data.forEach(r=>{const row=document.createElement('article');row.className='player';const head=document.createElement('div');head.className='player-head';const info=document.createElement('div');
+        const n=document.createElement('div');n.className='username';n.textContent=r.username||'Player';
+        const m=document.createElement('div');m.className='muted';m.textContent=r.user_id+' · '+(r.permanent?'Permanent':'Until '+new Date(r.expires_at).toLocaleString())+(r.reason?' · '+r.reason:'');
+        info.append(n,m);const un=document.createElement('button');un.className='secondary';un.textContent='Unban';
+        un.addEventListener('click',async()=>{if(!(await immersiveConfirm('Unban '+(r.username||'this player')+'?')))return;const {error}=await sb.rpc('hitta_admin_unban_player',{p_target_user_id:r.user_id});if(error){status('bannedStatus',error.message,true);return;}status('bannedStatus','Player unbanned.');loadBannedList();});
+        head.append(info,un);row.append(head);host.append(row);});
+    }catch(e){host.innerHTML='<div class="empty">Could not load banned players.</div>';status('bannedStatus',e.message||'Could not load banned players.',true);}
+  }
+  setInterval(()=>{if(document.visibilityState!=='visible')return;[...liveBanUpdaters.values()].slice(0,10).forEach(fn=>fn());loadBannedList();},6000);
+  let lastSearch = '';
+  const clanTagOverrideCache = new Map();
+  const liveClanUpdaters = new Map();
+
+  async function refreshSearch(updatedPlayerId = null, successMessage = '') {
+    const { data, error } = await sb.rpc('hitta_admin_search_players', { p_search: lastSearch });
+    if (error) throw error;
+    liveClanUpdaters.clear();
+    $('results').replaceChildren();
+    let updatedCard = null;
+
+    if (!data || !data.length) {
+      $('results').innerHTML = '<div class="empty">No matching players found.</div>';
+    } else {
+      const fragment = document.createDocumentFragment();
+      data.forEach(player => {
+        const card = renderPlayer(player);
+        if (updatedPlayerId && player.user_id === updatedPlayerId) updatedCard = card;
+        fragment.append(card);
+      });
+      $('results').append(fragment);
+    }
+
+    status('searchStatus', `${data?.length || 0} player(s) found. Showing up to 50 matches.`);
+    if (updatedCard && successMessage) {
+      const message = updatedCard.querySelector('.editStatus');
+      if (message) statusText(message, successMessage);
+    }
+  }
+
+  // Shared binary-digit generator for rarity chip clan-tag effects.
+  function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1';return s+s;}
+
+  function renderCosmetic(item) {
+    const card = document.createElement('article');
+    card.className = 'player cosmetic-card';
+    card.dataset.cosmeticId = String(item.id);
+
+    const head = document.createElement('div');
+    head.className = 'player-head';
+
+    const identity = document.createElement('div');
+    const name = document.createElement('div');
+    name.className = 'username';
+    name.textContent = safeText(item.name);
+
+    const detail = document.createElement('div');
+    detail.className = 'muted';
+    detail.textContent = `${safeText(item.type)} · ${safeText(item.id)}${item.__virtualStarter ? ' · built-in game cosmetic (catalog entry deleted)' : ''}`;
+    identity.append(name, detail);
+
+    // Rarity badge built exactly like the game's locker tiles: glowing strip + rarity name, same classes and CSS.
+    const rarityKey = String(item.rarity || 'common').trim().toLowerCase();
+    const rc = RARITY_COLORS[rarityKey] || '#46536d';
+    const pris = rarityKey === 'prismatic';
+    const rfx = rarityKey === 'hacker' ? 'hacker' : rarityKey === 'exclusive' ? 'exclusive' : '';
+    const fxCls = rfx ? ' clan-fx clan-fx-' + (rfx === 'exclusive' ? 'rainbow_hacker' : 'hacker') : '';
+    const rarity = document.createElement('div');
+    rarity.className = 'rar-badge' + (pris ? ' prismatic-card' : '') + (rfx ? ' fx fx-' + rfx : '');
+    rarity.style.setProperty('--rc', rc);
+    rarity.title = safeText(item.rarity);
+    const strip = document.createElement('div');
+    strip.className = 'rstrip' + (pris ? ' prismatic-strip' : '') + (rfx ? ' fx-strip-' + rfx + fxCls : ' rglow');
+    if (rfx) strip.dataset.digits = clanFxDigits(40);
+    else { strip.style.setProperty('--rc', rc); if (!pris) strip.style.background = rc; }
+    const rname = document.createElement('div');
+    rname.className = 'rar-name' + (pris ? ' prismatic-text' : '') + (rfx ? ' fx-text-' + rfx + fxCls : '');
+    rname.textContent = safeText(item.rarity || 'common').toUpperCase();
+    if (rfx) rname.dataset.digits = clanFxDigits(20);
+    else if (!pris) rname.style.color = rc;
+    rarity.append(strip, rname);
+
+    head.append(identity, rarity);
+
+    const stats = document.createElement('div');
+    stats.className = 'stats';
+    const price = document.createElement('span');
+    price.className = 'stat';
+    price.textContent = `Price: ${safeText(item.price)} coins`;
+    stats.append(price);
+    if (item.description) { const desc=document.createElement('span'); desc.className='stat'; desc.textContent=item.description; stats.append(desc); }
+    const actions=document.createElement('div'); actions.className='cosmetic-actions';
+    const protectedStarter = isStarterCosmetic(item);
+    const edit=document.createElement('button'); edit.type='button'; edit.className='secondary'; edit.textContent=protectedStarter?'Starter cosmetic — protected':'Edit details';
+    edit.disabled=protectedStarter;
+    if(!protectedStarter) edit.addEventListener('click',()=>editCosmetic(item));
+    const toggle=document.createElement('button'); toggle.type='button'; toggle.className='secondary'; toggle.textContent=protectedStarter?'Always enabled':(item.active === false ? 'Enable' : 'Temporarily disable');
+    toggle.disabled=protectedStarter;
+    if(!protectedStarter) toggle.addEventListener('click',()=>setCosmeticActive(item, item.active === false));
+    const remove=document.createElement('button'); remove.type='button'; remove.className='danger'; remove.textContent=protectedStarter?'Starter cosmetic — protected':'Delete + Refund';
+    remove.disabled=protectedStarter;
+    if(!protectedStarter) remove.addEventListener('click',()=>permanentlyRemoveCosmetic(item));
+    actions.append(edit,toggle,remove);
+    card.append(head, stats, actions);
+    return card;
+  }
+
+  const RARITY_COLORS = { common:'#9ca3af', uncommon:'#22c55e', rare:'#3b82f6', epic:'#a855f7', legendary:'#f97316', mythic:'#facc15', exotic:'#14b8a6', ancient:'#814e31', relic:'#ef4444', shadow:'#6a6188', divine:'#f8fafc', celestial:'#ec4899', prismatic:'#ff4fd8', hacker:'#39ff14', exclusive:'#ffffff' };
+  const RARITY_DEFAULT_PRICES = { common:300, uncommon:600, rare:900, epic:1400, legendary:2000, mythic:2700, exotic:3300, ancient:4000, relic:4800, shadow:5600, divine:6500, celestial:7500, prismatic:9000, hacker:9500, exclusive:12000 };
+  // Pickaxes default to 40% cheaper than skins of the same rarity (skin price x 0.6).
+  const PICKAXE_PRICE_MULTIPLIER = 0.6;
+  const EMOTE_PRICE_MULTIPLIER = 0.25; // Emotes cost 25% of skin prices.
+  const RARITY_DEFAULT_EMOTE_PRICES = Object.fromEntries(Object.entries(RARITY_DEFAULT_PRICES).map(([r,p])=>[r,Math.round(p*EMOTE_PRICE_MULTIPLIER)]));
+  const RARITY_DEFAULT_SHOES_PRICES = { common:100, uncommon:200, rare:300, epic:450, legendary:650, mythic:850, exotic:1050, ancient:1300, relic:1550, shadow:1800, divine:2100, celestial:2400, prismatic:2900, hacker:3000, exclusive:3800 };
+  const RARITY_DEFAULT_PICKAXE_PRICES = Object.fromEntries(Object.entries(RARITY_DEFAULT_PRICES).map(([r,p])=>[r,Math.round(p*PICKAXE_PRICE_MULTIPLIER)]));
+  const defaultPriceFor = (type, rarity) => (type==='pickaxe' ? RARITY_DEFAULT_PICKAXE_PRICES : type==='emote' ? RARITY_DEFAULT_EMOTE_PRICES : type==='shoes' ? RARITY_DEFAULT_SHOES_PRICES : RARITY_DEFAULT_PRICES)[rarity];
+  const RARITIES = Object.keys(RARITY_DEFAULT_PRICES);
+  function setupRaritySelect(selectId, priceId, type) {
+    const select=$(selectId); select.replaceChildren();
+    RARITIES.forEach(r=>{const opt=document.createElement('option');opt.value=r;opt.textContent=r[0].toUpperCase()+r.slice(1);select.append(opt);});
+    $(priceId).value=defaultPriceFor(type,select.value);
+    select.addEventListener('change',()=>{$(priceId).value=defaultPriceFor(type,select.value);});
+    $(priceId).dataset.manual='false';
+    $(priceId).addEventListener('input',()=>{$(priceId).dataset.manual='true';});
+  }
+  setupRaritySelect('skinRarity','skinPrice','skin');
+  setupRaritySelect('pickaxeRarity','pickaxePrice','pickaxe');
+  setupRaritySelect('emoteRarity','emotePrice','emote');
+  setupRaritySelect('shoesRarity','shoesPrice','shoes');
+  $('showPickaxeForm').addEventListener('click',async()=>{hide('skinUploadForm');hide('emoteUploadForm');hide('shoesUploadForm');show('pickaxeUploadForm');});
+  $('showSkinForm').addEventListener('click',async()=>{hide('pickaxeUploadForm');hide('emoteUploadForm');hide('shoesUploadForm');show('skinUploadForm');});
+  $('showEmoteForm').addEventListener('click',async()=>{hide('skinUploadForm');hide('pickaxeUploadForm');hide('shoesUploadForm');show('emoteUploadForm');});
+  $('showShoesForm').addEventListener('click',async()=>{hide('skinUploadForm');hide('pickaxeUploadForm');hide('emoteUploadForm');show('shoesUploadForm');});
+  document.querySelectorAll('[data-close-form]').forEach(b=>b.addEventListener('click',()=>hide(b.dataset.closeForm)));
+  function slugify(value){return value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,42);}
+  async function prepareSvg(file, w, h, label) {
+    const text = await file.text();
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    const svg = doc.documentElement;
+    if (svg.nodeName !== 'svg' || doc.querySelector('parsererror')) throw new Error(label + ' is not a valid SVG.');
+    if (doc.querySelector('script,foreignObject,iframe,object,embed,link,style[src]')) throw new Error(label + ' contains unsafe SVG elements.');
+    // Photopea exports often include empty style blocks and <use href="#img1"> references.
+    // Remove empty styles; allow only local fragment references and embedded PNG data.
+    doc.querySelectorAll('style').forEach(st => { if (!st.textContent.trim()) st.remove(); });
+    for (const imgEl of doc.querySelectorAll('image')) {
+      const href = imgEl.getAttribute('href') || imgEl.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '';
+      if (!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/i.test(href)) throw new Error(label + ' contains an unsupported or external embedded image. Photopea SVGs must embed PNG data only.');
+    }
+    for (const el of doc.querySelectorAll('*')) for (const a of [...el.attributes]) {
+      const name = a.name.toLowerCase(), value = a.value.trim();
+      if (name.startsWith('on')) throw new Error(label + ' contains unsafe content.');
+      if (name === 'href' || name === 'xlink:href') {
+        if (value.startsWith('#')) continue;
+        if (value.startsWith('data:image/png;base64,') && el.nodeName.toLowerCase() === 'image') continue;
+        throw new Error(label + ' contains unsafe content.');
+      }
+      if (name === 'style' && /url\s*\(|expression\s*\(|javascript:/i.test(value)) throw new Error(label + ' contains unsafe content.');
+      if (name !== 'xmlns' && name !== 'xmlns:xlink' && /(?:https?:|javascript:|data:)/i.test(value)) throw new Error(label + ' contains unsafe content.');
+    }
+    let vw, vh;
+    const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) { vw = vb[2]; vh = vb[3]; }
+    else { vw = parseFloat(svg.getAttribute('width')); vh = parseFloat(svg.getAttribute('height')); if (!vw || !vh) throw new Error(label + ' needs a viewBox.'); svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`); }
+    if (Math.abs(vw / vh - w / h) > 0.02) throw new Error(label + ' must have a ' + w + ':' + h + ' aspect ratio. Yours is ' + vw + '×' + vh + '.');
+    svg.setAttribute('width', w); svg.setAttribute('height', h);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    return new File([new XMLSerializer().serializeToString(svg)], file.name.replace(/\.[^.]+$/, '') + '.svg', { type: 'image/svg+xml' });
+  }
+  async function preparePng(file, w, h, label) {
+    if (label === 'Emote' && file && (file.type === 'image/gif' || /\.gif$/i.test(file.name))) return gifToSheet(file);
+    if (file && (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name))) return prepareSvg(file, w, h, label);
+    if (!file || file.type !== 'image/png') throw new Error(label + ' must be a PNG or SVG file.');
+    const bmp = await createImageBitmap(file), bw = bmp.width, bh = bmp.height; bmp.close?.();
+    if (!((bw === w && bh === h) || (bw === w * 10 && bh === h * 10))) throw new Error(label + ' must be ' + w + '×' + h + ' or ' + w * 10 + '×' + h * 10 + ' px. Yours is ' + bw + '×' + bh + '.');
+    return file;
+  }
+  async function uploadAsset(path, file) {
+    const svg = file.type === 'image/svg+xml';
+    if (svg) path = path.replace(/\.png$/, '.svg');
+    const { error } = await sb.storage.from('hitta-cosmetics').upload(path, file, { contentType: svg ? 'image/svg+xml' : 'image/png', upsert: true, cacheControl: '0' });
+    if (error) throw error;
+    return sb.storage.from('hitta-cosmetics').getPublicUrl(path).data.publicUrl + '?v=' + Date.now();
+  }
+  async function findExistingCosmetic(id){
+    const {data,error}=await sb.from('cosmetic_catalog').select('id,type,name,active,rarity,price,description,assets').eq('id',id).maybeSingle();
+    if(error) throw error;
+    return data || null;
+  }
+  async function publishCosmetic(type){
+    const skin=type==='skin', emote=type==='emote', shoes=type==='shoes'; const prefix=skin?'skin':emote?'emote':shoes?'shoes':'pickaxe';
+    const name=$(prefix+'Name').value.trim(); const rarity=$(prefix+'Rarity').value; const price=Number($(prefix+'Price').value);
+    const description=$(prefix+'Description').value.trim(); const btn=$(skin?'publishSkinBtn':emote?'publishEmoteBtn':shoes?'publishShoesBtn':'publishPickaxeBtn'); const statusId=skin?'skinUploadStatus':emote?'emoteUploadStatus':shoes?'shoesUploadStatus':'pickaxeUploadStatus';
+    if(!name) throw new Error('Enter a cosmetic name.');
+    if(!Number.isSafeInteger(price)||price<0||price>1000000) throw new Error('Enter a whole-number price between 0 and 1,000,000.');
+    const id=slugify(name); if(!id) throw new Error('The name needs at least one letter or number.');
+    btn.disabled=true; status(statusId,'Checking image dimensions…');
+    try{
+      const existing = await findExistingCosmetic(id);
+      if(existing && existing.type !== type) {
+        throw new Error('This ID is already used by a '+existing.type+'. Choose a different cosmetic name.');
+      }
+      if(existing && existing.active !== false) {
+        throw new Error('A '+type+' with this ID is already active. Edit it in the Shared Cosmetic Catalog instead of adding a duplicate.');
+      }
+      const files=skin?{head:$('skinHeadFile').files[0],hand:$('skinHandFile').files[0],foot:$('skinFootFile').files[0]}:{image:$(emote?'emoteFile':shoes?'shoesFile':'pickaxeFile').files[0]};
+      if(skin){files.head=await preparePng(files.head,46,46,'Head');files.hand=await preparePng(files.hand,20,20,'Hand');files.foot=await preparePng(files.foot,28,14,'Foot');}
+      else if(emote) files.image=await preparePng(files.image,128,128,'Emote'); else if(shoes) files.image=await preparePng(files.image,28,14,'Shoes'); else files.image=await preparePng(files.image,90,60,'Pickaxe');
+      status(statusId,'Uploading image files…');
+      const assets={};
+      if(skin){for(const part of ['head','hand','foot']) assets[part]=await uploadAsset('skins/'+id+'/'+id+'_'+part+'.png',files[part]);}
+      else if(emote) assets.image=await uploadAsset('emotes/'+id+'/'+id+'.png',files.image); else if(shoes) assets.image=await uploadAsset('shoes/'+id+'/'+id+'.png',files.image); else assets.image=await uploadAsset('pickaxes/'+id+'/'+id+'.png',files.image);
+      status(statusId,'Saving cosmetic to the live catalog…');
+      const visual=skin?{col:'#7c9cff'}:emote||shoes?{}:{handle:'#5b6475',head:'#dbeafe',shine:'#ffffff'};
+      if(existing) {
+        // Reuse the existing primary-key row. This preserves every player's ownership
+        // and avoids the duplicate-key error caused by trying to insert a disabled item again.
+        const {error:updateError}=await sb.rpc('hitta_admin_update_cosmetic',{
+          p_id:id,p_name:name,p_rarity:rarity,p_price:price,p_description:description,p_assets:assets
+        });
+        if(updateError) throw updateError;
+        const {error:enableError}=await sb.rpc('hitta_admin_set_cosmetic_active',{p_id:id,p_active:rarity!=='exclusive'});
+        if(enableError) throw enableError;
+        status(statusId,'Existing cosmetic updated and restored to the active catalog. Player ownership and locker entries were preserved.');
+      } else {
+        const {error}=await sb.from('cosmetic_catalog').insert({id,type,name,rarity,price,description,visual,assets,featured:false,active:rarity!=='exclusive'});
+        if(error) throw error;
+        status(statusId,'Published! The cosmetic is now in the live catalog.');
+      }
+      $(skin?'skinUploadForm':emote?'emoteUploadForm':shoes?'shoesUploadForm':'pickaxeUploadForm').reset();
+      $(prefix+'Price').value=defaultPriceFor(type,$(prefix+'Rarity').value);
+      await loadCatalog();
+    }catch(error){status(statusId,error.message||'Could not publish cosmetic.',true);}
+    finally{btn.disabled=false;}
+  }
+  $('skinUploadForm').addEventListener('submit',e=>{e.preventDefault();publishCosmetic('skin');});
+  $('pickaxeUploadForm').addEventListener('submit',e=>{e.preventDefault();publishCosmetic('pickaxe');});
+  $('emoteUploadForm').addEventListener('submit',e=>{e.preventDefault();publishCosmetic('emote');});
+  $('shoesUploadForm').addEventListener('submit',e=>{e.preventDefault();publishCosmetic('shoes');});
+  function escapeHtml(value){
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  }
+
+  async function editCosmetic(item){
+    const card = [...document.querySelectorAll('.cosmetic-card')].find(el => el.dataset.cosmeticId === item.id);
+    const host = card?.parentElement;
+    if(!host) return;
+    const existing = [...host.querySelectorAll('.cosmetic-edit-form')].find(el => el.dataset.cosmeticId === String(item.id));
+    if(existing){ existing.remove(); return; }
+
+    const form = document.createElement('form');
+    form.className = 'cosmetic-edit-form';
+    form.dataset.cosmeticId = String(item.id);
+    const rarityOptions = RARITIES.map(r => `<option value="${r}" ${r===String(item.rarity).toLowerCase()?'selected':''}>${r[0].toUpperCase()+r.slice(1)}</option>`).join('');
+    const imageFields = item.type === 'skin'
+      ? `<label class="field">Replace head PNG/SVG (optional)<input class="edit-head-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 460 × 460 px</span></label>
+         <label class="field">Replace hand PNG/SVG (optional)<input class="edit-hand-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 200 × 200 px</span></label>
+         <label class="field">Replace foot PNG/SVG (optional)<input class="edit-foot-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 280 × 140 px</span></label>`
+      : item.type === 'emote'
+      ? `<label class="field">Replace emote PNG/SVG/GIF (optional)<input class="edit-image-file file-input" type="file" accept="image/png,image/svg+xml,image/gif"><span class="dimension">Draw at 1280 × 1280 px</span></label>`
+      : item.type === 'shoes'
+      ? `<label class="field">Replace shoes PNG/SVG (optional)<input class="edit-image-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 280 × 140 px (28 × 14 px native)</span></label>`
+      : `<label class="field">Replace pickaxe PNG/SVG (optional)<input class="edit-image-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 900 × 600 px</span></label>`;
+    form.innerHTML = `<h4>Edit ${escapeHtml(item.name)}</h4>
+      <div class="form-grid">
+        <label class="field">Cosmetic name<input class="edit-name" maxlength="60" required value="${escapeHtml(item.name)}"></label>
+        <label class="field">Rarity<select class="edit-rarity">${rarityOptions}</select></label>
+        <label class="field">Price in coins<input class="edit-price" type="number" min="0" max="1000000" step="1" required value="${Number(item.price)||0}"></label>
+        <label class="field" style="grid-column:1/-1">Description<textarea class="edit-description" maxlength="300">${escapeHtml(item.description||'')}</textarea></label>
+        ${imageFields}
+      </div>
+      <div class="upload-help">Leave image fields empty to keep the current images. New PNGs or validated SVGs must match the listed dimensions/aspect ratios.</div>
+      <div class="cosmetic-actions"><button type="submit" class="save-edit-btn">Save changes</button><button type="button" class="secondary cancel-edit-btn">Cancel</button></div>
+      <div class="status edit-cosmetic-status" aria-live="polite"></div>`;
+
+    host.append(form);
+    const raritySelect = form.querySelector('.edit-rarity');
+    const priceInput = form.querySelector('.edit-price');
+    raritySelect.addEventListener('change', () => {
+      priceInput.value = defaultPriceFor(item.type, raritySelect.value);
+    });
+    form.querySelector('.cancel-edit-btn').addEventListener('click', () => form.remove());
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const saveButton = form.querySelector('.save-edit-btn');
+      const message = form.querySelector('.edit-cosmetic-status');
+      const name = form.querySelector('.edit-name').value.trim();
+      const rarity = raritySelect.value;
+      const price = Number(priceInput.value);
+      const description = form.querySelector('.edit-description').value.trim();
+      if(!name){statusText(message,'Enter a cosmetic name.',true);return;}
+      if(!Number.isSafeInteger(price)||price<0||price>1000000){statusText(message,'Enter a whole-number price between 0 and 1,000,000.',true);return;}
+
+      saveButton.disabled = true;
+      try{
+        statusText(message,'Checking optional image uploads…');
+        const assets = {...(item.assets || {})};
+        let hasNewAssets = false;
+        if(item.type === 'skin'){
+          const replacements = {
+            head: form.querySelector('.edit-head-file').files[0],
+            hand: form.querySelector('.edit-hand-file').files[0],
+            foot: form.querySelector('.edit-foot-file').files[0]
+          };
+          const dimensions = {head:[46,46],hand:[20,20],foot:[28,14]};
+          for(const part of ['head','hand','foot']){
+            const file = replacements[part];
+            if(!file) continue;
+            const prepared=await preparePng(file,dimensions[part][0],dimensions[part][1],part[0].toUpperCase()+part.slice(1));
+            statusText(message,'Uploading replacement '+part+' image…');
+            assets[part] = await uploadAsset('skins/'+item.id+'/'+item.id+'_'+part+'.png',prepared);
+            hasNewAssets = true;
+          }
+        }else{
+          const file = form.querySelector('.edit-image-file').files[0];
+          if(file){
+            const isEmote=item.type==='emote', isShoes=item.type==='shoes';
+            const prepared=await preparePng(file,isEmote?128:isShoes?28:90,isEmote?128:isShoes?14:60,isEmote?'Emote':isShoes?'Shoes':'Pickaxe');
+            statusText(message,'Uploading replacement '+(isEmote?'emote':isShoes?'shoes':'pickaxe')+' image…');
+            assets.image = await uploadAsset((isEmote?'emotes/':isShoes?'shoes/':'pickaxes/')+item.id+'/'+item.id+'.png',prepared);
+            hasNewAssets = true;
+          }
+        }
+
+        statusText(message,'Saving cosmetic changes…');
+        const {error} = await sb.rpc('hitta_admin_update_cosmetic',{
+          p_id:item.id,
+          p_name:name,
+          p_rarity:rarity,
+          p_price:price,
+          p_description:description,
+          p_assets:hasNewAssets?assets:null
+        });
+        if(error) throw error;
+        if(rarity==='exclusive'){const {error:disableError}=await sb.rpc('hitta_admin_set_cosmetic_active',{p_id:item.id,p_active:false});if(disableError) throw disableError;}
+        await loadCatalog();
+        status('catalogStatus', name + ' updated successfully.');
+      }catch(error){
+        statusText(message,error.message||'Could not update cosmetic.',true);
+        saveButton.disabled = false;
+      }
+    });
+    form.scrollIntoView({behavior:'smooth',block:'nearest'});
+  }
+
+  function isStarterCosmetic(item){const id=String(item.id||'').toLowerCase().replace(/[-\s]/g,'_');const name=String(item.name||'').toLowerCase();return id==='skin1'||id.includes('starter')||id.includes('default')||name==='starter'||name==='starter skin'||name==='classic pick'||name==='default pickaxe'||name==='starter pickaxe';}
+
+  async function permanentlyRemoveCosmetic(item){
+    if(isStarterCosmetic(item)){status('catalogStatus','Starter skin and Default pickaxe are protected and cannot be permanently removed.',true);return;}
+    const warning = `PERMANENT DELETION + REFUND\n\n${item.name} will be permanently removed from the cosmetic catalog and every player's inventory. Players who purchased it will receive a coin refund. Players who received it for free will receive no coin refund. Each affected player will receive an in-game account notification.\n\nFor purchases made before refund tracking was installed, the current catalog price is used as the best available estimate.\n\nThis cannot be undone. Continue?`;
+    if(!(await immersiveConfirm(warning))) return;
+    const typed=await immersivePrompt(`Type REMOVE to permanently delete ${item.name} and process refunds:`);
+    if(typed!=='REMOVE') { status('catalogStatus','Deletion cancelled.'); return; }
+    try{
+      status('catalogStatus','Permanently deleting cosmetic and processing refunds…');
+      const {data,error}=await sb.rpc('hitta_admin_remove_cosmetic',{p_id:item.id});
+      if(error) throw error;
+      await loadCatalog();
+      status('catalogStatus',`${item.name} permanently deleted. Everyone who owns it loses it, and buyers are refunded, within seconds if they are playing or the next time they join.`);
+    }catch(error){status('catalogStatus',error.message||'Could not delete cosmetic or process refunds.',true);}
+  }
+
+  async function setCosmeticActive(item,active){
+    const confirmMessage=(active?'Re-enable ':'Temporarily disable ')+item.name+'? '+(active?'It will become eligible for the Item Shop again.':'It will be removed from new Item Shop rotations only. The catalog record, existing ownership, locker entry, and equipped cosmetic are preserved.');
+    if(!(await immersiveConfirm(confirmMessage))) return;
+    try{const {error}=await sb.rpc('hitta_admin_set_cosmetic_active',{p_id:item.id,p_active:active});if(error)throw error;await loadCatalog();status('catalogStatus',item.name+(active?' re-enabled.':' temporarily disabled from the Item Shop. Catalog and player ownership were preserved.'));}
+    catch(error){status('catalogStatus',error.message||'Could not update cosmetic.',true);}
+  }
+
+  function renderCatalogLists() {
+    const skins = catalogItems.filter(item => item.type === 'skin');
+    const pickaxes = catalogItems.filter(item => item.type === 'pickaxe');
+    const emotes = catalogItems.filter(item => item.type === 'emote');
+    const shoes = catalogItems.filter(item => item.type === 'shoes');
+    // skin1 is the built-in Starter Skin. Show it even if its DB row was deleted.
+    const hasStarterSkin = skins.some(item => String(item.id).toLowerCase() === 'skin1' || isStarterCosmetic(item));
+    const displaySkins = hasStarterSkin ? skins : [{id:'skin1',type:'skin',name:'Starter Skin',rarity:'common',price:0,active:true,__virtualStarter:true}, ...skins];
+    const renderType = (type, allItems, searchId, resultsId, countId) => {
+      const query = String($(searchId)?.value || '').trim().toLocaleLowerCase();
+      const filtered = query ? allItems.filter(item => [item.name,item.id,item.rarity,item.description].some(value => String(value || '').toLocaleLowerCase().includes(query))) : allItems;
+      // Sort by rarity, highest first (Exclusive → Common). Same rarity: higher price first, then name A–Z.
+      const rarityRank = item => { const i = RARITIES.indexOf(String(item.rarity || 'common').trim().toLowerCase()); return i === -1 ? -1 : i; };
+      const matches = [...filtered].sort((a, b) =>
+        rarityRank(b) - rarityRank(a) ||
+        (Number(b.price) || 0) - (Number(a.price) || 0) ||
+        String(a.name || '').localeCompare(String(b.name || ''))
+      );
+      $(countId).textContent = query ? `${matches.length} of ${allItems.length} items` : `${allItems.length} items`;
+      const host = $(resultsId); host.replaceChildren();
+      if (!matches.length) {
+        const empty = document.createElement('div'); empty.className = 'empty';
+        empty.textContent = query ? `No ${type} match "${$(searchId).value.trim()}".` : `No ${type} found in the shared catalog.`;
+        host.append(empty); return;
+      }
+      const fragment = document.createDocumentFragment();
+      matches.forEach(item => fragment.append(renderCosmetic(item)));
+      host.append(fragment);
+    };
+    renderType('skins', displaySkins, 'skinCatalogSearch', 'skinResults', 'skinCount');
+    renderType('pickaxes', pickaxes, 'pickaxeCatalogSearch', 'pickaxeResults', 'pickaxeCount');
+    renderType('emotes', emotes, 'emoteCatalogSearch', 'emoteResults', 'emoteCount');
+    renderType('shoes', shoes, 'shoesCatalogSearch', 'shoesResults', 'shoesCount');
+  }
+
+  $('skinCatalogSearch').addEventListener('input', renderCatalogLists);
+  $('pickaxeCatalogSearch').addEventListener('input', renderCatalogLists);
+  $('emoteCatalogSearch').addEventListener('input', renderCatalogLists);
+  $('shoesCatalogSearch').addEventListener('input', renderCatalogLists);
+
+  let catalogLoadVersion = 0;
+  async function loadCatalog() {
+    const thisLoad = ++catalogLoadVersion;
+    const button = $('refreshCatalogBtn');
+    if (button) button.disabled = true;
+    $('skinResults').replaceChildren();
+    $('pickaxeResults').replaceChildren();
+    $('emoteResults').replaceChildren();
+    $('shoesResults').replaceChildren();
+    status('catalogStatus', 'Loading shared cosmetics…');
+
+    try {
+      const { data, error } = await sb
+        .from('cosmetic_catalog')
+        .select('id,type,name,rarity,price,description,assets,active')
+        .order('price', { ascending: true })
+        .order('name', { ascending: true });
+
+      if (error) throw error;
+
+      if (thisLoad !== catalogLoadVersion) return;
+      // De-duplicate by type + ID in case overlapping refreshes or legacy rows return repeats.
+      const unique = new Map();
+      for (const item of (data || [])) unique.set(String(item.type)+'::'+String(item.id), item);
+      const items = [...unique.values()];
+      catalogItems = items;
+      populateForceShopSelect();
+      populateRefundUnlockCosmetics();
+      renderCatalogLists();
+      status('catalogStatus', `${items.length} cosmetics in the shared catalog, including disabled items.`);
+    } catch (error) {
+      status('catalogStatus', error.message || 'Could not load the cosmetic catalog.', true);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  function populateForceShopSelect(){
+    const select=$('forceShopCosmetic'); if(!select)return;
+    const previousValue=select.value;
+    const query=String($('forceShopCosmeticSearch')?.value||'').trim().toLocaleLowerCase();
+    select.replaceChildren();
+    const active=catalogItems.filter(x=>x.active!==false);
+    const matches=query?active.filter(item=>[item.name,item.id,item.type,item.rarity,item.description].some(value=>String(value||'').toLocaleLowerCase().includes(query))):active;
+    matches.forEach(item=>{const opt=document.createElement('option');opt.value=item.id;opt.textContent=`${item.name} (${item.type})`;select.append(opt);});
+    // Keep the current selection available even if it does not match the active filter.
+    const previousItem=active.find(item=>String(item.id)===previousValue);
+    if(previousItem&&query&&!matches.some(item=>String(item.id)===previousValue)){
+      const opt=document.createElement('option');opt.value=previousItem.id;opt.textContent=`${previousItem.name} (${previousItem.type}) — current selection`;select.append(opt);
+    }
+    if(!matches.length&&!previousItem){const opt=document.createElement('option');opt.value='';opt.textContent=query?'No matching cosmetics':'No active cosmetics';select.append(opt);}
+    if(previousValue&&select.querySelector(`option[value="${CSS.escape(previousValue)}"]`))select.value=previousValue;
+  }
+  $('forceShopCosmeticSearch').addEventListener('input',populateForceShopSelect);
+  async function loadForcedShopItems(){
+    const host=$('forcedShopList'); if(!host)return; host.replaceChildren();
+    try{const {data,error}=await sb.rpc('hitta_get_admin_forced_shop_items');if(error)throw error;
+      if(!Array.isArray(data)||!data.length){host.innerHTML='<div class="empty">No cosmetics are currently forced into the shop.</div>';return;}
+      data.forEach(item=>{const row=document.createElement('div');row.className='player';const head=document.createElement('div');head.className='player-head';const info=document.createElement('div');const name=document.createElement('div');name.className='username';name.textContent=item.name+' · '+item.type;const time=document.createElement('div');time.className='muted';time.textContent='Leaves: '+new Date(item.ends_at).toLocaleString();info.append(name,time);const remove=document.createElement('button');remove.className='danger';remove.textContent='Stop forcing';remove.addEventListener('click',async()=>{if(!(await immersiveConfirm('Stop forcing '+item.name+' into the shop?')))return;const {error}=await sb.rpc('hitta_admin_unforce_shop_item',{p_cosmetic_id:item.id});if(error){status('forceShopStatus',error.message,true);return;}status('forceShopStatus',item.name+' is no longer forced.');await loadForcedShopItems();});head.append(info,remove);row.append(head);host.append(row);});
+    }catch(error){host.innerHTML='<div class="empty">Could not load forced shop items.</div>';status('forceShopStatus',error.message||'Could not load forced shop items.',true);}
+  }
+  $('forceShopForm').addEventListener('submit',async event=>{event.preventDefault();const id=$('forceShopCosmetic').value,days=Number($('forceShopDays').value);if(!id){status('forceShopStatus','Choose a cosmetic first.',true);return;}if(!Number.isInteger(days)||days<1||days>30){status('forceShopStatus','Choose between 1 and 30 days.',true);return;}$('forceShopSubmit').disabled=true;try{const forcedItem=catalogItems.find(x=>String(x.id)===String(id)); if(forcedItem&&forcedItem.active===false){const {error:enableErr}=await sb.rpc('hitta_admin_set_cosmetic_active',{p_id:id,p_active:true});if(enableErr)throw enableErr;}
+      const {data,error}=await sb.rpc('hitta_admin_force_shop_item',{p_cosmetic_id:id,p_days:days});if(error)throw error;status('forceShopStatus','Cosmetic forced into the shop until '+new Date(data.ends_at).toLocaleString()+'.');await loadForcedShopItems();}catch(error){status('forceShopStatus',error.message||'Could not schedule cosmetic.',true);}finally{$('forceShopSubmit').disabled=false;}});
+  $('refreshForcedShopBtn').addEventListener('click',loadForcedShopItems);
+  $('forceShopResetBtn').addEventListener('click',async()=>{if(!(await immersiveConfirm('Force a new Item Shop rotation for every player now? The next automatic UTC reset will remain unchanged.')))return;const b=$('forceShopResetBtn');b.disabled=true;try{const {data,error}=await sb.rpc('hitta_admin_force_shop_reset');if(error)throw error;status('forceShopStatus','Shop reset successfully. New rotation is live for everyone.');}catch(error){status('forceShopStatus',error.message||'Could not reset shop.',true);}finally{b.disabled=false;}});
+
+  async function enterAdmin(user) {
+    const { data, error } = await sb
+      .from('admin_users')
+      .select('role')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data || !['owner', 'admin'].includes(data.role)) {
+      hide('loginPanel');
+      hide('adminPanel');
+      show('deniedPanel');
+      show('signOutBtn');
+      return;
+    }
+
+    hide('loginPanel');
+    hide('deniedPanel');
+    show('adminPanel');
+    show('signOutBtn');
+    $('signedInAs').textContent = user.email || user.id;
+    $('roleBadge').textContent = data.role;
+    status('searchStatus', 'You are signed in. Search for a player by username.');
+    await loadCatalog();
+    populateRefundUnlockCosmetics();
+    await loadForcedShopItems();
+    await loadAnnouncementHistory();
+    await loadBannedList();
+  }
+
+  let refundUnlockMatches = [];
+  $('refundUnlockSearchForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const query=$('refundUnlockSearch').value.trim();
+    if(!query){status('refundUnlockPlayerStatus','Enter a username to search.',true);return;}
+    status('refundUnlockPlayerStatus','Searching player accounts…');
+    try{
+      const {data,error}=await sb.rpc('hitta_admin_search_players',{p_search:query});
+      if(error)throw error;
+      refundUnlockMatches=data||[];
+      const select=$('refundUnlockPlayer');select.replaceChildren();
+      if(!refundUnlockMatches.length){select.add(new Option('No matching players',''));status('refundUnlockPlayerStatus','No matching players found.',true);return;}
+      select.add(new Option('Select a player…',''));
+      refundUnlockMatches.forEach(p=>select.add(new Option(`${p.username||'Player'} · ${p.user_id}`,p.user_id)));
+      status('refundUnlockPlayerStatus',`${refundUnlockMatches.length} matching account(s) found. Select the correct player.`);
+    }catch(error){status('refundUnlockPlayerStatus',error.message||'Player search failed.',true);}
+  });
+  function populateRefundUnlockCosmetics(){
+    const select=$('refundUnlockCosmetic'), query=$('refundUnlockCosmeticSearch').value.trim().toLowerCase(), previous=select.value;
+    select.replaceChildren();select.add(new Option('Select a cosmetic…',''));
+    const matches=catalogItems.filter(item=>[item.name,item.id,item.type,item.rarity,item.description].some(value=>String(value||'').toLowerCase().includes(query)));
+    matches.forEach(item=>select.add(new Option(`${item.name} · ${item.type} · ${item.rarity||''}`,`${item.type}:${item.id}`)));
+    if(previous&&matches.some(item=>`${item.type}:${item.id}`===previous))select.value=previous;
+  }
+  $('refundUnlockCosmeticSearch').addEventListener('input',populateRefundUnlockCosmetics);
+  $('refundUnlockBtn').addEventListener('click',async()=>{
+    const userId=$('refundUnlockPlayer').value, key=$('refundUnlockCosmetic').value;
+    if(!userId||!key){status('refundUnlockStatus','Select both a player and a cosmetic.',true);return;}
+    const [type,...rest]=key.split(':'),id=rest.join(':');
+    if(!(await immersiveConfirm('Restore refund eligibility for this player and cosmetic? This does not grant coins or issue a refund. The next qualifying purchase may be refunded once within 24 hours.')))return;
+    const button=$('refundUnlockBtn');button.disabled=true;status('refundUnlockStatus','Updating refund eligibility…');
+    try{const {data,error}=await sb.rpc('hitta_admin_restore_refund_eligibility',{p_target_user_id:userId,p_cosmetic_type:type,p_cosmetic_id:id});if(error)throw error;status('refundUnlockStatus','Refund eligibility restored. The player must make a new qualifying purchase; no coins were granted.');}
+    catch(error){status('refundUnlockStatus',error.message||'Could not restore refund eligibility.',true);}
+    finally{button.disabled=false;}
+  });
+
+  async function loadAnnouncementHistory(){
+    const host=$('announcementHistory'); if(!host)return; host.replaceChildren();
+    try{const {data,error}=await sb.rpc('hitta_admin_list_announcements');if(error)throw error;
+      if(!Array.isArray(data)||!data.length){host.innerHTML='<div class="empty">No announcements have been sent yet.</div>';return;}
+      data.forEach(a=>{const row=document.createElement('article');row.className='player';const title=document.createElement('div');title.className='username';title.textContent=a.title||'Announcement';const meta=document.createElement('div');meta.className='muted';meta.textContent=new Date(a.created_at).toLocaleString()+' · '+Number(a.recipient_count||0).toLocaleString()+' recipients';const del=document.createElement('button');del.className='danger';del.textContent='Remove announcement';del.addEventListener('click',async()=>{if(!(await immersiveConfirm('Remove this announcement from every player notification inbox?')))return;del.disabled=true;try{const {error}=await sb.rpc('hitta_admin_delete_announcement',{p_announcement_id:a.id});if(error)throw error;await loadAnnouncementHistory();status('broadcastStatus','Announcement removed from player inboxes.');}catch(e){status('broadcastStatus',e.message,true);del.disabled=false;}});row.append(title,meta,del);host.append(row);});
+    }catch(e){host.innerHTML='<div class="empty">Could not load announcement history.</div>';status('broadcastStatus',e.message||'Could not load announcement history.',true);}
+  }
+  $('broadcastForm').addEventListener('submit', async (event) => {
+    event.preventDefault();const title=$('broadcastTitle').value.trim(),message=$('broadcastMessage').value.trim(),coins=Number($('broadcastCoins').value),file=$('broadcastImage').files[0];
+    if(!title||!message){status('broadcastStatus','Enter both a title and a message.',true);return;}
+    if(!Number.isSafeInteger(coins)||coins<0||coins>1000000){status('broadcastStatus','Coin grant must be a whole number from 0 to 1,000,000.',true);return;}
+    if(file&&(file.size>4*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))){status('broadcastStatus','Use a PNG, JPG, or WebP image no larger than 4 MB.',true);return;}
+    if(!(await immersiveConfirm(`Send this announcement to every player?${coins>0?'\n\nThis will also grant '+coins.toLocaleString()+' coins to EACH account.':''}`)))return;
+    $('broadcastSendBtn').disabled=true;status('broadcastStatus','Sending announcement and applying compensation…');
+    try{let imageUrl=null;if(file){const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path='announcements/'+crypto.randomUUID()+'.'+ext;const {error:upErr}=await sb.storage.from('hitta-cosmetics').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});if(upErr)throw upErr;imageUrl=sb.storage.from('hitta-cosmetics').getPublicUrl(path).data.publicUrl;}
+      const {data,error}=await sb.rpc('hitta_admin_broadcast_announcement',{p_title:title,p_message:message,p_coin_grant:coins,p_image_url:imageUrl});if(error)throw error;
+      status('broadcastStatus',`Sent. ${Number(data?.accounts_notified||0).toLocaleString()} account(s) have played so far; each gets it${coins>0?' and '+coins.toLocaleString()+' coins':''} the next time they are in the game.`);$('broadcastForm').reset();$('broadcastCoins').value='0';await loadAnnouncementHistory();
+    }catch(error){status('broadcastStatus',error.message||'Could not send announcement.',true);}finally{$('broadcastSendBtn').disabled=false;}
+  });
+  loadAnnouncementHistory();
+
+  // ---- Direct notifications to specific accounts ----
+  const dmRecipients = new Map(); // user_id -> username
+  function renderDmRecipients(){
+    // Keep the search-result Add buttons in sync with the recipient list.
+    document.querySelectorAll('#dmSearchResults button[data-dm-id]').forEach(b=>{const on=dmRecipients.has(b.dataset.dmId);b.textContent=on?'Added':'Add';b.disabled=on;});
+    $('dmClearBtn').disabled=!dmRecipients.size;
+    const host=$('dmRecipients'); host.replaceChildren();
+    if(!dmRecipients.size){const s=document.createElement('span');s.className='muted';s.textContent='No players selected yet.';host.append(s);return;}
+    dmRecipients.forEach((name,id)=>{
+      const chip=document.createElement('span');chip.className='stat';chip.style.cssText='display:inline-flex;align-items:center;gap:6px';
+      const label=document.createElement('span');label.textContent=name||id;label.title=id;
+      const x=document.createElement('button');x.type='button';x.className='secondary';x.textContent='✕';x.title='Remove';x.style.cssText='padding:1px 7px;font-size:11px';
+      x.addEventListener('click',()=>{dmRecipients.delete(id);renderDmRecipients();});
+      chip.append(label,x);host.append(chip);
+    });
+  }
+  window.hittaAddDmRecipient=(id,name)=>{
+    if(!id)return;dmRecipients.set(id,name||'Player');renderDmRecipients();
+    status('dmStatus',`${name||'Player'} added as a recipient.`);
+    $('directNotifyManager').scrollIntoView({behavior:'smooth',block:'start'});
+  };
+  $('dmSearchForm').addEventListener('submit',async e=>{
+    e.preventDefault();const q=$('dmSearch').value.trim();
+    if(!q){status('dmSearchStatus','Enter a username to search.',true);return;}
+    status('dmSearchStatus','Searching…');const host=$('dmSearchResults');host.replaceChildren();
+    try{const {data,error}=await sb.rpc('hitta_admin_search_players',{p_search:q});if(error)throw error;
+      if(!data||!data.length){status('dmSearchStatus','No matching players found.',true);return;}
+      data.forEach(p=>{const row=document.createElement('div');row.className='player';const head=document.createElement('div');head.className='player-head';
+        const info=document.createElement('div');const n=document.createElement('div');n.className='username';n.textContent=p.username||'Player';
+        const m=document.createElement('div');m.className='muted';m.textContent=p.user_id;info.append(n,m);
+        const add=document.createElement('button');add.type='button';add.dataset.dmId=p.user_id;add.textContent=dmRecipients.has(p.user_id)?'Added':'Add';add.disabled=dmRecipients.has(p.user_id);
+        add.addEventListener('click',()=>{dmRecipients.set(p.user_id,p.username||'Player');renderDmRecipients();add.textContent='Added';add.disabled=true;});
+        head.append(info,add);row.append(head);host.append(row);});
+      status('dmSearchStatus',`${data.length} player(s) found. Click Add to include them.`);
+    }catch(err){status('dmSearchStatus',err.message||'Player search failed.',true);}
+  });
+  $('dmClearBtn').addEventListener('click',()=>{
+    const n=dmRecipients.size;
+    dmRecipients.clear();renderDmRecipients();
+    status('dmStatus',n?`Cleared ${n} recipient(s).`:'There were no recipients to clear.');
+  });
+  renderDmRecipients();
+  $('dmForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const ids=[...dmRecipients.keys()],title=$('dmTitle').value.trim(),message=$('dmMessage').value.trim(),coins=Number($('dmCoins').value),file=$('dmImage').files[0];
+    if(!ids.length){status('dmStatus','Add at least one player first.',true);return;}
+    if(!title||!message){status('dmStatus','Enter both a title and a message.',true);return;}
+    if(!Number.isSafeInteger(coins)||coins<0||coins>1000000){status('dmStatus','Coins must be a whole number from 0 to 1,000,000.',true);return;}
+    if(file&&(file.size>4*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))){status('dmStatus','Use a PNG, JPG, or WebP image no larger than 4 MB.',true);return;}
+    const names=[...dmRecipients.values()];
+    const who=names.length<=5?names.join(', '):names.slice(0,5).join(', ')+` and ${names.length-5} more`;
+    if(!(await immersiveConfirm(`Send "${title}" to ${ids.length} player(s): ${who}?${coins>0?`\n\nEach of them will also receive ${coins.toLocaleString()} coins.`:''}`)))return;
+    $('dmSendBtn').disabled=true;status('dmStatus','Sending notification…');
+    try{let imageUrl=null;
+      if(file){const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path='announcements/'+crypto.randomUUID()+'.'+ext;
+        const {error:upErr}=await sb.storage.from('hitta-cosmetics').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});if(upErr)throw upErr;
+        imageUrl=sb.storage.from('hitta-cosmetics').getPublicUrl(path).data.publicUrl;}
+      const {data,error}=await sb.rpc('hitta_admin_send_notification',{p_target_user_ids:ids,p_title:title,p_message:message,p_coin_grant:coins,p_image_url:imageUrl});
+      if(error)throw error;
+      const sent=Number(data?.accounts_notified??ids.length);
+      status('dmStatus',`Sent to ${sent} player(s).${coins>0?` Each gets ${coins.toLocaleString()} coins.`:''}`);
+      $('dmForm').reset();$('dmCoins').value='0';dmRecipients.clear();renderDmRecipients();
+    }catch(err){status('dmStatus',err.message||'Could not send notification.',true);}
+    finally{$('dmSendBtn').disabled=false;}
+  });
+
+
+  async function initialize() {
+    status('loginStatus', 'Checking sign-in…');
+    try {
+      const { data, error } = await sb.auth.getSession();
+      if (error) throw error;
+      if (!data.session) {
+        show('loginPanel');
+        hide('adminPanel');
+        hide('deniedPanel');
+        hide('signOutBtn');
+        status('loginStatus', 'Sign in with your authorized Google account.');
+        return;
+      }
+      await enterAdmin(data.session.user);
+    } catch (error) {
+      status('loginStatus', error.message || 'Could not verify your session.', true);
+    }
+  }
+
+  $('googleBtn').addEventListener('click', async () => {
+    status('loginStatus', 'Opening Google sign-in…');
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: REDIRECT_URL }
+    });
+    if (error) status('loginStatus', error.message, true);
+  });
+
+  $('searchForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const query = $('searchInput').value.trim();
+    lastSearch = query;
+    $('searchBtn').disabled = true;
+    $('results').replaceChildren();
+    status('searchStatus', 'Searching…');
+    try {
+      await refreshSearch();
+    } catch (error) {
+      status('searchStatus', error.message || 'Player search failed.', true);
+    } finally {
+      $('searchBtn').disabled = false;
+    }
+  });
+  $('cancelSearchBtn').addEventListener('click', () => {
+    $('searchInput').value = '';
+    lastSearch = '';
+    $('results').replaceChildren();
+    status('searchStatus', 'Player search cleared.');
+    $('searchInput').focus();
+  });
+
+  async function signOut() {
+    const { error } = await sb.auth.signOut();
+    if (error) {
+      status('deniedStatus', error.message, true);
+      return;
+    }
+    $('results').replaceChildren();
+    hide('adminPanel');
+    hide('deniedPanel');
+    hide('signOutBtn');
+    show('loginPanel');
+    status('loginStatus', 'You have signed out.');
+  }
+  $('refreshCatalogBtn').addEventListener('click', loadCatalog);
+  $('signOutBtn').addEventListener('click', signOut);
+  $('deniedSignOut').addEventListener('click', signOut);
+
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' && session?.user) {
+      setTimeout(() => enterAdmin(session.user).catch(error => {
+        status('loginStatus', error.message || 'Could not verify administrator access.', true);
+      }), 0);
+    }
+    if (event === 'SIGNED_OUT') {
+      hide('adminPanel');
+      hide('deniedPanel');
+      hide('signOutBtn');
+      show('loginPanel');
+    }
+  });
+
+  setInterval(()=>{ if(document.visibilityState!=='visible') return; [...liveClanUpdaters.values()].slice(0,10).forEach(fn=>fn()); }, 6000);
+  
+  initialize();
+})();
+  </script>
+  <style id="immersive-dialog-styles">
+   .immersive-dialog-backdrop{position:fixed;inset:0;z-index:999999;background:rgba(3,7,15,.78);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}.immersive-dialog-backdrop.open{display:flex}.immersive-dialog{width:min(460px,100%);background:#171e2b;color:#f7f9fc;border:1px solid #46536b;border-radius:18px;padding:22px;box-shadow:0 24px 90px #000b;font:inherit}.immersive-dialog h2{font-size:20px;margin:0 0 10px}.immersive-dialog p{white-space:pre-wrap;color:#c3ccda;line-height:1.5;margin:0 0 16px}.immersive-dialog input{box-sizing:border-box;width:100%;padding:12px;border-radius:9px;border:1px solid #52617a;background:#0d1420;color:white;font:inherit;margin:0 0 16px}.immersive-dialog-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}.immersive-dialog-actions button{border:0;border-radius:9px;padding:11px 16px;font-weight:700;cursor:pointer;background:#39465c;color:#fff}.immersive-dialog-actions button.primary{background:#397ff0}.immersive-dialog-actions button.danger{background:#a52828}
+  </style>
+  <div aria-hidden="true" class="immersive-dialog-backdrop" id="immersiveDialog">
+   <section aria-labelledby="immersiveDialogTitle" aria-modal="true" class="immersive-dialog" role="dialog">
+    <h2 id="immersiveDialogTitle">
+     Confirm
+    </h2>
+    <p id="immersiveDialogMessage">
+    </p>
+    <input autocomplete="off" id="immersiveDialogInput" style="display:none"/>
+    <div class="immersive-dialog-actions">
+     <button id="immersiveDialogCancel" type="button">
+      Cancel
+     </button>
+     <button class="primary" id="immersiveDialogOK" type="button">
+      Continue
+     </button>
+    </div>
+   </section>
+  </div>
+  <script id="immersive-dialog-controller">
+   (()=>{const root=document.getElementById('immersiveDialog');if(!root)return;const title=document.getElementById('immersiveDialogTitle'),message=document.getElementById('immersiveDialogMessage'),input=document.getElementById('immersiveDialogInput'),cancel=document.getElementById('immersiveDialogCancel'),ok=document.getElementById('immersiveDialogOK');let finish=null;function ask(kind,text,initial=''){return new Promise(resolve=>{finish=resolve;title.textContent=kind==='prompt'?'Enter a value':kind==='alert'?'Notice':'Confirm action';message.textContent=String(text??'');input.style.display=kind==='prompt'?'block':'none';input.value=kind==='prompt'?String(initial??''):'';cancel.style.display=kind==='alert'?'none':'';ok.textContent=kind==='alert'?'OK':kind==='prompt'?'Save':'Continue';root.classList.add('open');root.setAttribute('aria-hidden','false');if(kind==='prompt')input.focus();else ok.focus();});}function close(value){if(!finish)return;const f=finish;finish=null;root.classList.remove('open');root.setAttribute('aria-hidden','true');f(value);}cancel.addEventListener('click',()=>close(false));ok.addEventListener('click',()=>close(input.style.display==='none'?true:input.value));input.addEventListener('keydown',e=>{if(e.key==='Enter')close(input.value);if(e.key==='Escape')close(null)});root.addEventListener('click',e=>{if(e.target===root)close(false)});window.immersiveConfirm=t=>ask('confirm',t);window.immersivePrompt=(t,v='')=>ask('prompt',t,v);window.immersiveAlert=t=>ask('alert',t);})();
+  </script>
+ </body>
+</html>
