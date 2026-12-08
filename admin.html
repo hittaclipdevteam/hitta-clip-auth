@@ -1355,4 +1355,812 @@ function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1
     });
     // Friends gifting-lock controls. Backend RPCs are admin-protected and require the accompanying migration.
     const giftingBox=controls.querySelector('.giftingLockBox'),giftingSearch=giftingBox.querySelector('.giftingFriendSearch'),giftingSelect=giftingBox.querySelector('.giftingFriendSelect'),giftingStatus=giftingBox.querySelector('.giftingLockStatus');let giftingFriends=[];
-    const giftingFrie
+    const giftingFriendId=f=>f?.user_id??f?.friend_user_id??f?.id??f?.friend_id??f?.target_user_id??null;
+    const populateGiftingFriends=()=>{const q=giftingSearch.value.trim().toLowerCase();const list=giftingFriends.filter(f=>giftingFriendId(f)&&(!q||String(f.username||f.name||'').toLowerCase().includes(q)));giftingSelect.replaceChildren();list.forEach(f=>{const o=document.createElement('option');o.value=String(giftingFriendId(f));o.textContent=f.username||f.name||'Player';giftingSelect.append(o);});if(!list.length){const o=document.createElement('option');o.value='';o.textContent='No matching friends';giftingSelect.append(o);} };
+    giftingSearch.addEventListener('input',populateGiftingFriends);
+    const loadGiftingFriends=async()=>{statusText(giftingStatus,'Loading friends…');giftingSelect.replaceChildren();const placeholder=document.createElement('option');placeholder.value='';placeholder.textContent='Loading friends…';giftingSelect.append(placeholder);try{if(!player.user_id)throw new Error('Selected player profile is missing its user ID.');const {data,error}=await sb.rpc('hitta_admin_list_player_friends',{p_target_user_id:player.user_id});if(error)throw error;const raw=Array.isArray(data)?data:(Array.isArray(data?.friends)?data.friends:[]);giftingFriends=raw.filter(f=>giftingFriendId(f));populateGiftingFriends();statusText(giftingStatus,`${giftingFriends.length} friend(s) loaded. Search and select a username.`);}catch(e){giftingFriends=[];populateGiftingFriends();statusText(giftingStatus,e.message||'Could not load friends.',true);}};
+    loadGiftingFriends();
+    const setGiftingLock=async locked=>{const friendId=giftingSelect.value;if(!friendId)return statusText(giftingStatus,'Select a friend first.',true);const friend=giftingFriends.find(f=>String(giftingFriendId(f))===String(friendId));const label=friend?.username||friend?.name||'this friend';if(!(await immersiveConfirm(`${locked?'Put the 48-hour gifting lock back on':'Remove the 48-hour gifting lock for'} ${label}? The daily 3-gift limit is not changed.`)))return;const b=giftingBox.querySelector(locked?'.lockGiftingBtn':'.unlockGiftingBtn');b.disabled=true;statusText(giftingStatus,locked?'Restoring the 48-hour gifting lock…':'Removing the 48-hour gifting lock…');try{const {error}=await sb.rpc('hitta_admin_set_gifting_bypasses',{p_target_user_id:player.user_id,p_friend_user_id:friendId,p_friend_lock_bypass:!locked,p_daily_limit_bypass:false});if(error)throw error;statusText(giftingStatus,locked?`48-hour gifting lock restored for ${label}.`:`48-hour gifting lock removed for ${label}. Daily gift limit remains 3.`);}catch(e){statusText(giftingStatus,e.message||'Could not update gifting lock.',true);}finally{b.disabled=false;}};
+    giftingBox.querySelector('.unlockGiftingBtn').addEventListener('click',()=>setGiftingLock(false));giftingBox.querySelector('.lockGiftingBtn').addEventListener('click',()=>setGiftingLock(true));
+    giftingBox.querySelector('.bypassDailyGiftLimitBtn').addEventListener('click',async()=>{if(!player.user_id)return statusText(giftingStatus,'Selected player profile is missing its user ID.',true);if(!(await immersiveConfirm('Grant this player an additional global batch of 3 gifts? These gifts can be sent to any friends. The 48-hour friendship lock is not bypassed.')))return;const b=giftingBox.querySelector('.bypassDailyGiftLimitBtn');b.disabled=true;statusText(giftingStatus,'Granting an additional 3-gift batch…');try{const {error}=await sb.rpc('hitta_admin_grant_extra_gifts',{p_target_user_id:player.user_id,p_extra_gifts:3});if(error)throw error;statusText(giftingStatus,'Granted 3 additional global gifts. They can be sent to any eligible friend; the 48-hour lock still applies.');}catch(e){statusText(giftingStatus,e.message||'Could not grant extra gifts. The required Supabase function may not be installed yet.',true);}finally{b.disabled=false;}});
+    const banBox=document.createElement('section');banBox.className='editbox';
+    banBox.innerHTML=`<strong>Ban player</strong>
+    <div class="sub banCurrent">Checking ban status…</div>
+    <div class="editgrid">
+      <label>Duration<select class="banDuration">
+        <option value="60">1 hour</option><option value="360">6 hours</option><option value="720">12 hours</option><option value="1440" selected>1 day</option><option value="4320">3 days</option><option value="10080">7 days</option><option value="20160">14 days</option><option value="43200">30 days</option><option value="129600">90 days</option><option value="custom">Custom…</option><option value="permanent">Permanent</option>
+      </select></label>
+      <label class="banCustomWrap" style="display:none">Custom length (hours)<input class="banCustom" type="number" min="1" max="87600" step="1" value="48"></label>
+      <label style="grid-column:1/-1">Reason (shown to the player)<input class="banReason" maxlength="200" placeholder="e.g. Cheating"></label>
+    </div>
+    <div class="actions"><button type="button" class="banBtn danger">Ban player</button><button type="button" class="unbanBtn secondary">Unban</button></div>
+    <div class="status banStatus" aria-live="polite"></div>`;
+    card.append(banBox);
+    const banSel=banBox.querySelector('.banDuration'),banCustom=banBox.querySelector('.banCustom'),banStatus=banBox.querySelector('.banStatus'),banCurrent=banBox.querySelector('.banCurrent');
+    banSel.addEventListener('change',()=>{banBox.querySelector('.banCustomWrap').style.display=banSel.value==='custom'?'':'none';});
+    const refreshBan=async()=>{
+      if(!banBox.isConnected){liveBanUpdaters.delete(player.user_id);return;}
+      try{const {data,error}=await sb.rpc('hitta_admin_get_ban',{p_target_user_id:player.user_id});if(error)throw error;banCurrent.textContent=describeBan(data);banCurrent.style.color=data?'#ff9b9b':'';}
+      catch(e){banCurrent.textContent='Could not read ban status: '+(e.message||e);}
+    };
+    liveBanUpdaters.set(player.user_id,refreshBan);refreshBan();
+    banBox.querySelector('.banBtn').addEventListener('click',async()=>{
+      let minutes=null,permanent=false,label;
+      if(banSel.value==='permanent'){permanent=true;label='PERMANENTLY';}
+      else if(banSel.value==='custom'){const h=Number(banCustom.value);if(!Number.isSafeInteger(h)||h<1||h>87600)return statusText(banStatus,'Enter 1 to 87,600 hours.',true);minutes=h*60;label='for '+h+' hour(s)';}
+      else{minutes=Number(banSel.value);label='for '+banSel.selectedOptions[0].textContent;}
+      if(!(await immersiveConfirm(`Ban ${player.username||'this player'} ${label}? They are removed from any match or lobby within a few seconds and cannot play until the ban ends.`)))return;
+      if(permanent&&(await immersivePrompt('Type BAN to confirm a PERMANENT ban:'))!=='BAN')return statusText(banStatus,'Ban cancelled.');
+      const b=banBox.querySelector('.banBtn');b.disabled=true;statusText(banStatus,'Applying ban…');
+      try{const {error}=await sb.rpc('hitta_admin_ban_player',{p_target_user_id:player.user_id,p_duration_minutes:minutes,p_permanent:permanent,p_reason:banBox.querySelector('.banReason').value.trim()||null});if(error)throw error;
+        statusText(banStatus,'Player banned.');await refreshBan();loadBannedList();}
+      catch(e){statusText(banStatus,e.message||'Could not ban player.',true);}finally{b.disabled=false;}
+    });
+    banBox.querySelector('.unbanBtn').addEventListener('click',async()=>{
+      if(!(await immersiveConfirm(`Unban ${player.username||'this player'}? They can play again within a few seconds.`)))return;
+      try{const {error}=await sb.rpc('hitta_admin_unban_player',{p_target_user_id:player.user_id});if(error)throw error;statusText(banStatus,'Player unbanned.');await refreshBan();loadBannedList();}
+      catch(e){statusText(banStatus,e.message||'Could not unban.',true);}
+    });
+    return card;
+  }
+
+  function statusText(element, message, isError = false) {
+    element.textContent = message || '';
+    element.classList.toggle('error', !!isError);
+  }
+
+  let catalogItems = [];
+  const liveBanUpdaters=new Map();
+  function describeBan(b){if(!b||!b.banned)return 'Not banned.';const why=b.reason?' · Reason: '+b.reason:'';return b.permanent?'PERMANENTLY BANNED'+why:'Banned until '+new Date(b.expires_at).toLocaleString()+why;}
+  async function loadBannedList(){
+    const host=$('bannedList');if(!host)return;
+    try{const {data,error}=await sb.rpc('hitta_admin_list_bans');if(error)throw error;host.replaceChildren();
+      if(!Array.isArray(data)||!data.length){host.innerHTML='<div class="empty">No players are currently banned.</div>';return;}
+      data.forEach(r=>{const row=document.createElement('article');row.className='player';const head=document.createElement('div');head.className='player-head';const info=document.createElement('div');
+        const n=document.createElement('div');n.className='username';n.textContent=r.username||'Player';
+        const m=document.createElement('div');m.className='muted';m.textContent=r.user_id+' · '+(r.permanent?'Permanent':'Until '+new Date(r.expires_at).toLocaleString())+(r.reason?' · '+r.reason:'');
+        info.append(n,m);const un=document.createElement('button');un.className='secondary';un.textContent='Unban';
+        un.addEventListener('click',async()=>{if(!(await immersiveConfirm('Unban '+(r.username||'this player')+'?')))return;const {error}=await sb.rpc('hitta_admin_unban_player',{p_target_user_id:r.user_id});if(error){status('bannedStatus',error.message,true);return;}status('bannedStatus','Player unbanned.');loadBannedList();});
+        head.append(info,un);row.append(head);host.append(row);});
+    }catch(e){host.innerHTML='<div class="empty">Could not load banned players.</div>';status('bannedStatus',e.message||'Could not load banned players.',true);}
+  }
+  setInterval(()=>{if(document.visibilityState!=='visible')return;[...liveBanUpdaters.values()].slice(0,10).forEach(fn=>fn());loadBannedList();},6000);
+  let lastSearch = '';
+  const clanTagOverrideCache = new Map();
+  const liveClanUpdaters = new Map();
+
+  async function refreshSearch(updatedPlayerId = null, successMessage = '') {
+    const { data, error } = await sb.rpc('hitta_admin_search_players', { p_search: lastSearch });
+    if (error) throw error;
+    // Fetch the override separately so the editor remains populated even if the
+    // existing search RPC predates the override column.
+    if (data && data.length) {
+      try {
+        const overrideResults = await Promise.all(data.map(player => sb.rpc('hitta_admin_get_clan_tag_override', { p_target_user_id: player.user_id })));
+        overrideResults.forEach((result, index) => { if (!result.error) data[index].admin_clan_tag_override = result.data; });
+      } catch (_) { /* fallback to values returned by the admin search RPC/cache */ }
+    }
+
+    liveClanUpdaters.clear();
+    $('results').replaceChildren();
+    let updatedCard = null;
+
+    if (!data || !data.length) {
+      $('results').innerHTML = '<div class="empty">No matching players found.</div>';
+    } else {
+      const fragment = document.createDocumentFragment();
+      data.forEach(player => {
+        const card = renderPlayer(player);
+        if (updatedPlayerId && player.user_id === updatedPlayerId) updatedCard = card;
+        fragment.append(card);
+      });
+      $('results').append(fragment);
+    }
+
+    status('searchStatus', `${data?.length || 0} player(s) found. Showing up to 50 matches.`);
+    if (updatedCard && successMessage) {
+      const message = updatedCard.querySelector('.editStatus');
+      if (message) statusText(message, successMessage);
+    }
+  }
+
+  // Shared binary-digit generator for rarity chip clan-tag effects.
+  function clanFxDigits(n){let s='';for(let i=0;i<n;i++)s+=Math.random()<.5?'0':'1';return s+s;}
+
+  function renderCosmetic(item) {
+    const card = document.createElement('article');
+    card.className = 'player cosmetic-card';
+    card.dataset.cosmeticId = String(item.id);
+
+    const head = document.createElement('div');
+    head.className = 'player-head';
+
+    const identity = document.createElement('div');
+    const name = document.createElement('div');
+    name.className = 'username';
+    name.textContent = safeText(item.name);
+
+    const detail = document.createElement('div');
+    detail.className = 'muted';
+    detail.textContent = `${safeText(item.type)} · ${safeText(item.id)}${item.__virtualStarter ? ' · built-in game cosmetic (catalog entry deleted)' : ''}`;
+    identity.append(name, detail);
+
+    // Rarity badge built exactly like the game's locker tiles: glowing strip + rarity name, same classes and CSS.
+    const rarityKey = String(item.rarity || 'common').trim().toLowerCase();
+    const rc = RARITY_COLORS[rarityKey] || '#46536d';
+    const pris = rarityKey === 'prismatic';
+    const rfx = rarityKey === 'hacker' ? 'hacker' : rarityKey === 'exclusive' ? 'exclusive' : '';
+    const fxCls = rfx ? ' clan-fx clan-fx-' + (rfx === 'exclusive' ? 'rainbow_hacker' : 'hacker') : '';
+    const rarity = document.createElement('div');
+    rarity.className = 'rar-badge' + (pris ? ' prismatic-card' : '') + (rfx ? ' fx fx-' + rfx : '');
+    rarity.style.setProperty('--rc', rc);
+    rarity.title = safeText(item.rarity);
+    const strip = document.createElement('div');
+    strip.className = 'rstrip' + (pris ? ' prismatic-strip' : '') + (rfx ? ' fx-strip-' + rfx + fxCls : ' rglow');
+    if (rfx) strip.dataset.digits = clanFxDigits(40);
+    else { strip.style.setProperty('--rc', rc); if (!pris) strip.style.background = rc; }
+    const rname = document.createElement('div');
+    rname.className = 'rar-name' + (pris ? ' prismatic-text' : '') + (rfx ? ' fx-text-' + rfx + fxCls : '');
+    rname.textContent = safeText(item.rarity || 'common').toUpperCase();
+    if (rfx) rname.dataset.digits = clanFxDigits(20);
+    else if (!pris) rname.style.color = rc;
+    rarity.append(strip, rname);
+
+    head.append(identity, rarity);
+
+    const stats = document.createElement('div');
+    stats.className = 'stats';
+    const price = document.createElement('span');
+    price.className = 'stat';
+    price.textContent = `Price: ${safeText(item.price)} coins`;
+    stats.append(price);
+    if (item.description) { const desc=document.createElement('span'); desc.className='stat'; desc.textContent=item.description; stats.append(desc); }
+    const actions=document.createElement('div'); actions.className='cosmetic-actions';
+    const protectedStarter = isStarterCosmetic(item);
+    const edit=document.createElement('button'); edit.type='button'; edit.className='secondary'; edit.textContent=protectedStarter?'Starter cosmetic — protected':'Edit details';
+    edit.disabled=protectedStarter;
+    if(!protectedStarter) edit.addEventListener('click',()=>editCosmetic(item));
+    const toggle=document.createElement('button'); toggle.type='button'; toggle.className='secondary'; toggle.textContent=protectedStarter?'Always enabled':(item.active === false ? 'Enable' : 'Temporarily disable');
+    toggle.disabled=protectedStarter;
+    if(!protectedStarter) toggle.addEventListener('click',()=>setCosmeticActive(item, item.active === false));
+    const remove=document.createElement('button'); remove.type='button'; remove.className='danger'; remove.textContent=protectedStarter?'Starter cosmetic — protected':'Delete + Refund';
+    remove.disabled=protectedStarter;
+    if(!protectedStarter) remove.addEventListener('click',()=>permanentlyRemoveCosmetic(item));
+    actions.append(edit,toggle,remove);
+    card.append(head, stats, actions);
+    return card;
+  }
+
+  const RARITY_COLORS = { common:'#9ca3af', uncommon:'#22c55e', rare:'#3b82f6', epic:'#a855f7', legendary:'#f97316', mythic:'#facc15', exotic:'#14b8a6', ancient:'#814e31', relic:'#ef4444', shadow:'#6a6188', divine:'#f8fafc', celestial:'#ec4899', prismatic:'#ff4fd8', hacker:'#39ff14', exclusive:'#ffffff' };
+  const RARITY_DEFAULT_PRICES = { common:300, uncommon:600, rare:900, epic:1400, legendary:2000, mythic:2700, exotic:3300, ancient:4000, relic:4800, shadow:5600, divine:6500, celestial:7500, prismatic:9000, hacker:9500, exclusive:12000 };
+  // Pickaxes default to 40% cheaper than skins of the same rarity (skin price x 0.6).
+  const PICKAXE_PRICE_MULTIPLIER = 0.6;
+  const EMOTE_PRICE_MULTIPLIER = 0.25; // Emotes cost 25% of skin prices.
+  const RARITY_DEFAULT_EMOTE_PRICES = Object.fromEntries(Object.entries(RARITY_DEFAULT_PRICES).map(([r,p])=>[r,Math.round(p*EMOTE_PRICE_MULTIPLIER)]));
+  const RARITY_DEFAULT_SHOES_PRICES = { common:100, uncommon:200, rare:300, epic:450, legendary:650, mythic:850, exotic:1050, ancient:1300, relic:1550, shadow:1800, divine:2100, celestial:2400, prismatic:2900, hacker:3000, exclusive:3800 };
+  const RARITY_DEFAULT_PICKAXE_PRICES = Object.fromEntries(Object.entries(RARITY_DEFAULT_PRICES).map(([r,p])=>[r,Math.round(p*PICKAXE_PRICE_MULTIPLIER)]));
+  const defaultPriceFor = (type, rarity) => (type==='pickaxe' ? RARITY_DEFAULT_PICKAXE_PRICES : type==='emote' ? RARITY_DEFAULT_EMOTE_PRICES : type==='shoes' ? RARITY_DEFAULT_SHOES_PRICES : RARITY_DEFAULT_PRICES)[rarity];
+  const RARITIES = Object.keys(RARITY_DEFAULT_PRICES);
+  function setupRaritySelect(selectId, priceId, type) {
+    const select=$(selectId); select.replaceChildren();
+    RARITIES.forEach(r=>{const opt=document.createElement('option');opt.value=r;opt.textContent=r[0].toUpperCase()+r.slice(1);select.append(opt);});
+    $(priceId).value=defaultPriceFor(type,select.value);
+    select.addEventListener('change',()=>{$(priceId).value=defaultPriceFor(type,select.value);});
+    $(priceId).dataset.manual='false';
+    $(priceId).addEventListener('input',()=>{$(priceId).dataset.manual='true';});
+  }
+  setupRaritySelect('skinRarity','skinPrice','skin');
+  setupRaritySelect('pickaxeRarity','pickaxePrice','pickaxe');
+  setupRaritySelect('emoteRarity','emotePrice','emote');
+  setupRaritySelect('shoesRarity','shoesPrice','shoes');
+  $('showPickaxeForm').addEventListener('click',async()=>{hide('skinUploadForm');hide('emoteUploadForm');hide('shoesUploadForm');show('pickaxeUploadForm');});
+  $('showSkinForm').addEventListener('click',async()=>{hide('pickaxeUploadForm');hide('emoteUploadForm');hide('shoesUploadForm');show('skinUploadForm');});
+  $('showEmoteForm').addEventListener('click',async()=>{hide('skinUploadForm');hide('pickaxeUploadForm');hide('shoesUploadForm');show('emoteUploadForm');});
+  $('showShoesForm').addEventListener('click',async()=>{hide('skinUploadForm');hide('pickaxeUploadForm');hide('emoteUploadForm');show('shoesUploadForm');});
+  document.querySelectorAll('[data-close-form]').forEach(b=>b.addEventListener('click',()=>hide(b.dataset.closeForm)));
+  function slugify(value){return value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,42);}
+  async function prepareSvg(file, w, h, label) {
+    const text = await file.text();
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    const svg = doc.documentElement;
+    if (svg.nodeName !== 'svg' || doc.querySelector('parsererror')) throw new Error(label + ' is not a valid SVG.');
+    if (doc.querySelector('script,foreignObject,iframe,object,embed,link,style[src]')) throw new Error(label + ' contains unsafe SVG elements.');
+    // Photopea exports often include empty style blocks and <use href="#img1"> references.
+    // Remove empty styles; allow only local fragment references and embedded PNG data.
+    doc.querySelectorAll('style').forEach(st => { if (!st.textContent.trim()) st.remove(); });
+    for (const imgEl of doc.querySelectorAll('image')) {
+      const href = imgEl.getAttribute('href') || imgEl.getAttributeNS('http://www.w3.org/1999/xlink', 'href') || '';
+      if (!/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/i.test(href)) throw new Error(label + ' contains an unsupported or external embedded image. Photopea SVGs must embed PNG data only.');
+    }
+    for (const el of doc.querySelectorAll('*')) for (const a of [...el.attributes]) {
+      const name = a.name.toLowerCase(), value = a.value.trim();
+      if (name.startsWith('on')) throw new Error(label + ' contains unsafe content.');
+      if (name === 'href' || name === 'xlink:href') {
+        if (value.startsWith('#')) continue;
+        if (value.startsWith('data:image/png;base64,') && el.nodeName.toLowerCase() === 'image') continue;
+        throw new Error(label + ' contains unsafe content.');
+      }
+      if (name === 'style' && /url\s*\(|expression\s*\(|javascript:/i.test(value)) throw new Error(label + ' contains unsafe content.');
+      if (name !== 'xmlns' && name !== 'xmlns:xlink' && /(?:https?:|javascript:|data:)/i.test(value)) throw new Error(label + ' contains unsafe content.');
+    }
+    let vw, vh;
+    const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    if (vb.length === 4 && vb[2] > 0 && vb[3] > 0) { vw = vb[2]; vh = vb[3]; }
+    else { vw = parseFloat(svg.getAttribute('width')); vh = parseFloat(svg.getAttribute('height')); if (!vw || !vh) throw new Error(label + ' needs a viewBox.'); svg.setAttribute('viewBox', `0 0 ${vw} ${vh}`); }
+    if (Math.abs(vw / vh - w / h) > 0.02) throw new Error(label + ' must have a ' + w + ':' + h + ' aspect ratio. Yours is ' + vw + '×' + vh + '.');
+    svg.setAttribute('width', w); svg.setAttribute('height', h);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    return new File([new XMLSerializer().serializeToString(svg)], file.name.replace(/\.[^.]+$/, '') + '.svg', { type: 'image/svg+xml' });
+  }
+  async function preparePng(file, w, h, label) {
+    if (file && (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name))) return prepareSvg(file, w, h, label);
+    if (!file || file.type !== 'image/png') throw new Error(label + ' must be a PNG or SVG file.');
+    const bmp = await createImageBitmap(file), bw = bmp.width, bh = bmp.height; bmp.close?.();
+    if (!((bw === w && bh === h) || (bw === w * 10 && bh === h * 10))) throw new Error(label + ' must be ' + w + '×' + h + ' or ' + w * 10 + '×' + h * 10 + ' px. Yours is ' + bw + '×' + bh + '.');
+    return file;
+  }
+  async function uploadAsset(path, file) {
+    const svg = file.type === 'image/svg+xml';
+    if (svg) path = path.replace(/\.png$/, '.svg');
+    const { error } = await sb.storage.from('hitta-cosmetics').upload(path, file, { contentType: svg ? 'image/svg+xml' : 'image/png', upsert: true, cacheControl: '0' });
+    if (error) throw error;
+    return sb.storage.from('hitta-cosmetics').getPublicUrl(path).data.publicUrl + '?v=' + Date.now();
+  }
+  async function findExistingCosmetic(id){
+    const {data,error}=await sb.from('cosmetic_catalog').select('id,type,name,active,rarity,price,description,assets').eq('id',id).maybeSingle();
+    if(error) throw error;
+    return data || null;
+  }
+  async function publishCosmetic(type){
+    const skin=type==='skin', emote=type==='emote', shoes=type==='shoes'; const prefix=skin?'skin':emote?'emote':shoes?'shoes':'pickaxe';
+    const name=$(prefix+'Name').value.trim(); const rarity=$(prefix+'Rarity').value; const price=Number($(prefix+'Price').value);
+    const description=$(prefix+'Description').value.trim(); const btn=$(skin?'publishSkinBtn':emote?'publishEmoteBtn':shoes?'publishShoesBtn':'publishPickaxeBtn'); const statusId=skin?'skinUploadStatus':emote?'emoteUploadStatus':shoes?'shoesUploadStatus':'pickaxeUploadStatus';
+    if(!name) throw new Error('Enter a cosmetic name.');
+    if(!Number.isSafeInteger(price)||price<0||price>1000000) throw new Error('Enter a whole-number price between 0 and 1,000,000.');
+    const id=slugify(name); if(!id) throw new Error('The name needs at least one letter or number.');
+    btn.disabled=true; status(statusId,'Checking image dimensions…');
+    try{
+      const existing = await findExistingCosmetic(id);
+      if(existing && existing.type !== type) {
+        throw new Error('This ID is already used by a '+existing.type+'. Choose a different cosmetic name.');
+      }
+      if(existing && existing.active !== false) {
+        throw new Error('A '+type+' with this ID is already active. Edit it in the Shared Cosmetic Catalog instead of adding a duplicate.');
+      }
+      const files=skin?{head:$('skinHeadFile').files[0],hand:$('skinHandFile').files[0],foot:$('skinFootFile').files[0]}:{image:$(emote?'emoteFile':shoes?'shoesFile':'pickaxeFile').files[0]};
+      if(skin){files.head=await preparePng(files.head,46,46,'Head');files.hand=await preparePng(files.hand,20,20,'Hand');files.foot=await preparePng(files.foot,28,14,'Foot');}
+      else if(emote) files.image=await preparePng(files.image,128,128,'Emote'); else if(shoes) files.image=await preparePng(files.image,28,14,'Shoes'); else files.image=await preparePng(files.image,90,60,'Pickaxe');
+      status(statusId,'Uploading image files…');
+      const assets={};
+      if(skin){for(const part of ['head','hand','foot']) assets[part]=await uploadAsset('skins/'+id+'/'+id+'_'+part+'.png',files[part]);}
+      else if(emote) assets.image=await uploadAsset('emotes/'+id+'/'+id+'.png',files.image); else if(shoes) assets.image=await uploadAsset('shoes/'+id+'/'+id+'.png',files.image); else assets.image=await uploadAsset('pickaxes/'+id+'/'+id+'.png',files.image);
+      status(statusId,'Saving cosmetic to the live catalog…');
+      const visual=skin?{col:'#7c9cff'}:emote||shoes?{}:{handle:'#5b6475',head:'#dbeafe',shine:'#ffffff'};
+      if(existing) {
+        // Reuse the existing primary-key row. This preserves every player's ownership
+        // and avoids the duplicate-key error caused by trying to insert a disabled item again.
+        const {error:updateError}=await sb.rpc('hitta_admin_update_cosmetic',{
+          p_id:id,p_name:name,p_rarity:rarity,p_price:price,p_description:description,p_assets:assets
+        });
+        if(updateError) throw updateError;
+        const {error:enableError}=await sb.rpc('hitta_admin_set_cosmetic_active',{p_id:id,p_active:rarity!=='exclusive'});
+        if(enableError) throw enableError;
+        status(statusId,'Existing cosmetic updated and restored to the active catalog. Player ownership and locker entries were preserved.');
+      } else {
+        const {error}=await sb.from('cosmetic_catalog').insert({id,type,name,rarity,price,description,visual,assets,featured:false,active:rarity!=='exclusive'});
+        if(error) throw error;
+        status(statusId,'Published! The cosmetic is now in the live catalog.');
+      }
+      $(skin?'skinUploadForm':emote?'emoteUploadForm':shoes?'shoesUploadForm':'pickaxeUploadForm').reset();
+      $(prefix+'Price').value=defaultPriceFor(type,$(prefix+'Rarity').value);
+      await loadCatalog();
+    }catch(error){status(statusId,error.message||'Could not publish cosmetic.',true);}
+    finally{btn.disabled=false;}
+  }
+  $('skinUploadForm').addEventListener('submit',e=>{e.preventDefault();publishCosmetic('skin');});
+  $('pickaxeUploadForm').addEventListener('submit',e=>{e.preventDefault();publishCosmetic('pickaxe');});
+  $('emoteUploadForm').addEventListener('submit',e=>{e.preventDefault();publishCosmetic('emote');});
+  $('shoesUploadForm').addEventListener('submit',e=>{e.preventDefault();publishCosmetic('shoes');});
+  function escapeHtml(value){
+    return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  }
+
+  async function editCosmetic(item){
+    const card = [...document.querySelectorAll('.cosmetic-card')].find(el => el.dataset.cosmeticId === item.id);
+    const host = card?.parentElement;
+    if(!host) return;
+    const existing = [...host.querySelectorAll('.cosmetic-edit-form')].find(el => el.dataset.cosmeticId === String(item.id));
+    if(existing){ existing.remove(); return; }
+
+    const form = document.createElement('form');
+    form.className = 'cosmetic-edit-form';
+    form.dataset.cosmeticId = String(item.id);
+    const rarityOptions = RARITIES.map(r => `<option value="${r}" ${r===String(item.rarity).toLowerCase()?'selected':''}>${r[0].toUpperCase()+r.slice(1)}</option>`).join('');
+    const imageFields = item.type === 'skin'
+      ? `<label class="field">Replace head PNG/SVG (optional)<input class="edit-head-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 460 × 460 px</span></label>
+         <label class="field">Replace hand PNG/SVG (optional)<input class="edit-hand-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 200 × 200 px</span></label>
+         <label class="field">Replace foot PNG/SVG (optional)<input class="edit-foot-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 280 × 140 px</span></label>`
+      : item.type === 'emote'
+      ? `<label class="field">Replace emote PNG/SVG (optional)<input class="edit-image-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 1280 × 1280 px</span></label>`
+      : item.type === 'shoes'
+      ? `<label class="field">Replace shoes PNG/SVG (optional)<input class="edit-image-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 280 × 140 px (28 × 14 px native)</span></label>`
+      : `<label class="field">Replace pickaxe PNG/SVG (optional)<input class="edit-image-file file-input" type="file" accept="image/png,image/svg+xml"><span class="dimension">Draw at 900 × 600 px</span></label>`;
+    form.innerHTML = `<h4>Edit ${escapeHtml(item.name)}</h4>
+      <div class="form-grid">
+        <label class="field">Cosmetic name<input class="edit-name" maxlength="60" required value="${escapeHtml(item.name)}"></label>
+        <label class="field">Rarity<select class="edit-rarity">${rarityOptions}</select></label>
+        <label class="field">Price in coins<input class="edit-price" type="number" min="0" max="1000000" step="1" required value="${Number(item.price)||0}"></label>
+        <label class="field" style="grid-column:1/-1">Description<textarea class="edit-description" maxlength="300">${escapeHtml(item.description||'')}</textarea></label>
+        ${imageFields}
+      </div>
+      <div class="upload-help">Leave image fields empty to keep the current images. New PNGs or validated SVGs must match the listed dimensions/aspect ratios.</div>
+      <div class="cosmetic-actions"><button type="submit" class="save-edit-btn">Save changes</button><button type="button" class="secondary cancel-edit-btn">Cancel</button></div>
+      <div class="status edit-cosmetic-status" aria-live="polite"></div>`;
+
+    host.append(form);
+    const raritySelect = form.querySelector('.edit-rarity');
+    const priceInput = form.querySelector('.edit-price');
+    raritySelect.addEventListener('change', () => {
+      priceInput.value = defaultPriceFor(item.type, raritySelect.value);
+    });
+    form.querySelector('.cancel-edit-btn').addEventListener('click', () => form.remove());
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const saveButton = form.querySelector('.save-edit-btn');
+      const message = form.querySelector('.edit-cosmetic-status');
+      const name = form.querySelector('.edit-name').value.trim();
+      const rarity = raritySelect.value;
+      const price = Number(priceInput.value);
+      const description = form.querySelector('.edit-description').value.trim();
+      if(!name){statusText(message,'Enter a cosmetic name.',true);return;}
+      if(!Number.isSafeInteger(price)||price<0||price>1000000){statusText(message,'Enter a whole-number price between 0 and 1,000,000.',true);return;}
+
+      saveButton.disabled = true;
+      try{
+        statusText(message,'Checking optional image uploads…');
+        const assets = {...(item.assets || {})};
+        let hasNewAssets = false;
+        if(item.type === 'skin'){
+          const replacements = {
+            head: form.querySelector('.edit-head-file').files[0],
+            hand: form.querySelector('.edit-hand-file').files[0],
+            foot: form.querySelector('.edit-foot-file').files[0]
+          };
+          const dimensions = {head:[46,46],hand:[20,20],foot:[28,14]};
+          for(const part of ['head','hand','foot']){
+            const file = replacements[part];
+            if(!file) continue;
+            const prepared=await preparePng(file,dimensions[part][0],dimensions[part][1],part[0].toUpperCase()+part.slice(1));
+            statusText(message,'Uploading replacement '+part+' image…');
+            assets[part] = await uploadAsset('skins/'+item.id+'/'+item.id+'_'+part+'.png',prepared);
+            hasNewAssets = true;
+          }
+        }else{
+          const file = form.querySelector('.edit-image-file').files[0];
+          if(file){
+            const isEmote=item.type==='emote', isShoes=item.type==='shoes';
+            const prepared=await preparePng(file,isEmote?128:isShoes?28:90,isEmote?128:isShoes?14:60,isEmote?'Emote':isShoes?'Shoes':'Pickaxe');
+            statusText(message,'Uploading replacement '+(isEmote?'emote':isShoes?'shoes':'pickaxe')+' image…');
+            assets.image = await uploadAsset((isEmote?'emotes/':isShoes?'shoes/':'pickaxes/')+item.id+'/'+item.id+'.png',prepared);
+            hasNewAssets = true;
+          }
+        }
+
+        statusText(message,'Saving cosmetic changes…');
+        const {error} = await sb.rpc('hitta_admin_update_cosmetic',{
+          p_id:item.id,
+          p_name:name,
+          p_rarity:rarity,
+          p_price:price,
+          p_description:description,
+          p_assets:hasNewAssets?assets:null
+        });
+        if(error) throw error;
+        if(rarity==='exclusive'){const {error:disableError}=await sb.rpc('hitta_admin_set_cosmetic_active',{p_id:item.id,p_active:false});if(disableError) throw disableError;}
+        await loadCatalog();
+        status('catalogStatus', name + ' updated successfully.');
+      }catch(error){
+        statusText(message,error.message||'Could not update cosmetic.',true);
+        saveButton.disabled = false;
+      }
+    });
+    form.scrollIntoView({behavior:'smooth',block:'nearest'});
+  }
+
+  function isStarterCosmetic(item){const id=String(item.id||'').toLowerCase().replace(/[-\s]/g,'_');const name=String(item.name||'').toLowerCase();return id==='skin1'||id.includes('starter')||id.includes('default')||name==='starter'||name==='starter skin'||name==='classic pick'||name==='default pickaxe'||name==='starter pickaxe';}
+
+  async function permanentlyRemoveCosmetic(item){
+    if(isStarterCosmetic(item)){status('catalogStatus','Starter skin and Default pickaxe are protected and cannot be permanently removed.',true);return;}
+    const warning = `PERMANENT DELETION + REFUND\n\n${item.name} will be permanently removed from the cosmetic catalog and every player's inventory. Players who purchased it will receive a coin refund. Players who received it for free will receive no coin refund. Each affected player will receive an in-game account notification.\n\nFor purchases made before refund tracking was installed, the current catalog price is used as the best available estimate.\n\nThis cannot be undone. Continue?`;
+    if(!(await immersiveConfirm(warning))) return;
+    const typed=await immersivePrompt(`Type REMOVE to permanently delete ${item.name} and process refunds:`);
+    if(typed!=='REMOVE') { status('catalogStatus','Deletion cancelled.'); return; }
+    try{
+      status('catalogStatus','Permanently deleting cosmetic and processing refunds…');
+      const {data,error}=await sb.rpc('hitta_admin_remove_cosmetic',{p_id:item.id});
+      if(error) throw error;
+      await loadCatalog();
+      const owners=Number(data?.owners_refunded||0), total=Number(data?.total_refunded||0);
+      status('catalogStatus',`${item.name} permanently deleted. ${owners} player(s) refunded ${total.toLocaleString()} coins in total.`);
+    }catch(error){status('catalogStatus',error.message||'Could not delete cosmetic or process refunds.',true);}
+  }
+
+  async function setCosmeticActive(item,active){
+    const confirmMessage=(active?'Re-enable ':'Temporarily disable ')+item.name+'? '+(active?'It will become eligible for the Item Shop again.':'It will be removed from new Item Shop rotations only. The catalog record, existing ownership, locker entry, and equipped cosmetic are preserved.');
+    if(!(await immersiveConfirm(confirmMessage))) return;
+    try{const {error}=await sb.rpc('hitta_admin_set_cosmetic_active',{p_id:item.id,p_active:active});if(error)throw error;await loadCatalog();status('catalogStatus',item.name+(active?' re-enabled.':' temporarily disabled from the Item Shop. Catalog and player ownership were preserved.'));}
+    catch(error){status('catalogStatus',error.message||'Could not update cosmetic.',true);}
+  }
+
+  function renderCatalogLists() {
+    const skins = catalogItems.filter(item => item.type === 'skin');
+    const pickaxes = catalogItems.filter(item => item.type === 'pickaxe');
+    const emotes = catalogItems.filter(item => item.type === 'emote');
+    const shoes = catalogItems.filter(item => item.type === 'shoes');
+    // skin1 is the built-in Starter Skin. Show it even if its DB row was deleted.
+    const hasStarterSkin = skins.some(item => String(item.id).toLowerCase() === 'skin1' || isStarterCosmetic(item));
+    const displaySkins = hasStarterSkin ? skins : [{id:'skin1',type:'skin',name:'Starter Skin',rarity:'common',price:0,active:true,__virtualStarter:true}, ...skins];
+    const renderType = (type, allItems, searchId, resultsId, countId) => {
+      const query = String($(searchId)?.value || '').trim().toLocaleLowerCase();
+      const filtered = query ? allItems.filter(item => [item.name,item.id,item.rarity,item.description].some(value => String(value || '').toLocaleLowerCase().includes(query))) : allItems;
+      // Sort by rarity, highest first (Exclusive → Common). Same rarity: higher price first, then name A–Z.
+      const rarityRank = item => { const i = RARITIES.indexOf(String(item.rarity || 'common').trim().toLowerCase()); return i === -1 ? -1 : i; };
+      const matches = [...filtered].sort((a, b) =>
+        rarityRank(b) - rarityRank(a) ||
+        (Number(b.price) || 0) - (Number(a.price) || 0) ||
+        String(a.name || '').localeCompare(String(b.name || ''))
+      );
+      $(countId).textContent = query ? `${matches.length} of ${allItems.length} items` : `${allItems.length} items`;
+      const host = $(resultsId); host.replaceChildren();
+      if (!matches.length) {
+        const empty = document.createElement('div'); empty.className = 'empty';
+        empty.textContent = query ? `No ${type} match "${$(searchId).value.trim()}".` : `No ${type} found in the shared catalog.`;
+        host.append(empty); return;
+      }
+      const fragment = document.createDocumentFragment();
+      matches.forEach(item => fragment.append(renderCosmetic(item)));
+      host.append(fragment);
+    };
+    renderType('skins', displaySkins, 'skinCatalogSearch', 'skinResults', 'skinCount');
+    renderType('pickaxes', pickaxes, 'pickaxeCatalogSearch', 'pickaxeResults', 'pickaxeCount');
+    renderType('emotes', emotes, 'emoteCatalogSearch', 'emoteResults', 'emoteCount');
+    renderType('shoes', shoes, 'shoesCatalogSearch', 'shoesResults', 'shoesCount');
+  }
+
+  $('skinCatalogSearch').addEventListener('input', renderCatalogLists);
+  $('pickaxeCatalogSearch').addEventListener('input', renderCatalogLists);
+  $('emoteCatalogSearch').addEventListener('input', renderCatalogLists);
+  $('shoesCatalogSearch').addEventListener('input', renderCatalogLists);
+
+  let catalogLoadVersion = 0;
+  async function loadCatalog() {
+    const thisLoad = ++catalogLoadVersion;
+    const button = $('refreshCatalogBtn');
+    if (button) button.disabled = true;
+    $('skinResults').replaceChildren();
+    $('pickaxeResults').replaceChildren();
+    $('emoteResults').replaceChildren();
+    $('shoesResults').replaceChildren();
+    status('catalogStatus', 'Loading shared cosmetics…');
+
+    try {
+      const { data, error } = await sb
+        .from('cosmetic_catalog')
+        .select('id,type,name,rarity,price,description,assets,active')
+        .order('price', { ascending: true })
+        .order('name', { ascending: true });
+
+      if (error) throw error;
+
+      if (thisLoad !== catalogLoadVersion) return;
+      // De-duplicate by type + ID in case overlapping refreshes or legacy rows return repeats.
+      const unique = new Map();
+      for (const item of (data || [])) unique.set(String(item.type)+'::'+String(item.id), item);
+      const items = [...unique.values()];
+      catalogItems = items;
+      populateForceShopSelect();
+      renderCatalogLists();
+      status('catalogStatus', `${items.length} cosmetics in the shared catalog, including disabled items.`);
+    } catch (error) {
+      status('catalogStatus', error.message || 'Could not load the cosmetic catalog.', true);
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  function populateForceShopSelect(){
+    const select=$('forceShopCosmetic'); if(!select)return;
+    const previousValue=select.value;
+    const query=String($('forceShopCosmeticSearch')?.value||'').trim().toLocaleLowerCase();
+    select.replaceChildren();
+    const active=catalogItems.filter(x=>x.active!==false);
+    const matches=query?active.filter(item=>[item.name,item.id,item.type,item.rarity,item.description].some(value=>String(value||'').toLocaleLowerCase().includes(query))):active;
+    matches.forEach(item=>{const opt=document.createElement('option');opt.value=item.id;opt.textContent=`${item.name} (${item.type})`;select.append(opt);});
+    // Keep the current selection available even if it does not match the active filter.
+    const previousItem=active.find(item=>String(item.id)===previousValue);
+    if(previousItem&&query&&!matches.some(item=>String(item.id)===previousValue)){
+      const opt=document.createElement('option');opt.value=previousItem.id;opt.textContent=`${previousItem.name} (${previousItem.type}) — current selection`;select.append(opt);
+    }
+    if(!matches.length&&!previousItem){const opt=document.createElement('option');opt.value='';opt.textContent=query?'No matching cosmetics':'No active cosmetics';select.append(opt);}
+    if(previousValue&&select.querySelector(`option[value="${CSS.escape(previousValue)}"]`))select.value=previousValue;
+  }
+  $('forceShopCosmeticSearch').addEventListener('input',populateForceShopSelect);
+  async function loadForcedShopItems(){
+    const host=$('forcedShopList'); if(!host)return; host.replaceChildren();
+    try{const {data,error}=await sb.rpc('hitta_get_admin_forced_shop_items');if(error)throw error;
+      if(!Array.isArray(data)||!data.length){host.innerHTML='<div class="empty">No cosmetics are currently forced into the shop.</div>';return;}
+      data.forEach(item=>{const row=document.createElement('div');row.className='player';const head=document.createElement('div');head.className='player-head';const info=document.createElement('div');const name=document.createElement('div');name.className='username';name.textContent=item.name+' · '+item.type;const time=document.createElement('div');time.className='muted';time.textContent='Leaves: '+new Date(item.ends_at).toLocaleString();info.append(name,time);const remove=document.createElement('button');remove.className='danger';remove.textContent='Stop forcing';remove.addEventListener('click',async()=>{if(!(await immersiveConfirm('Stop forcing '+item.name+' into the shop?')))return;const {error}=await sb.rpc('hitta_admin_unforce_shop_item',{p_cosmetic_id:item.id});if(error){status('forceShopStatus',error.message,true);return;}status('forceShopStatus',item.name+' is no longer forced.');await loadForcedShopItems();});head.append(info,remove);row.append(head);host.append(row);});
+    }catch(error){host.innerHTML='<div class="empty">Could not load forced shop items.</div>';status('forceShopStatus',error.message||'Could not load forced shop items.',true);}
+  }
+  $('forceShopForm').addEventListener('submit',async event=>{event.preventDefault();const id=$('forceShopCosmetic').value,days=Number($('forceShopDays').value);if(!id){status('forceShopStatus','Choose a cosmetic first.',true);return;}if(!Number.isInteger(days)||days<1||days>30){status('forceShopStatus','Choose between 1 and 30 days.',true);return;}$('forceShopSubmit').disabled=true;try{const forcedItem=catalogItems.find(x=>String(x.id)===String(id)); if(forcedItem&&forcedItem.active===false){const {error:enableErr}=await sb.rpc('hitta_admin_set_cosmetic_active',{p_id:id,p_active:true});if(enableErr)throw enableErr;}
+      const {data,error}=await sb.rpc('hitta_admin_force_shop_item',{p_cosmetic_id:id,p_days:days});if(error)throw error;status('forceShopStatus','Cosmetic forced into the shop until '+new Date(data.ends_at).toLocaleString()+'.');await loadForcedShopItems();}catch(error){status('forceShopStatus',error.message||'Could not schedule cosmetic.',true);}finally{$('forceShopSubmit').disabled=false;}});
+  $('refreshForcedShopBtn').addEventListener('click',loadForcedShopItems);
+  $('forceShopResetBtn').addEventListener('click',async()=>{if(!(await immersiveConfirm('Force a new Item Shop rotation for every player now? The next automatic UTC reset will remain unchanged.')))return;const b=$('forceShopResetBtn');b.disabled=true;try{const {data,error}=await sb.rpc('hitta_admin_force_shop_reset');if(error)throw error;status('forceShopStatus','Shop reset successfully. New rotation is live for everyone.');}catch(error){status('forceShopStatus',error.message||'Could not reset shop.',true);}finally{b.disabled=false;}});
+
+  async function enterAdmin(user) {
+    const { data, error } = await sb
+      .from('admin_users')
+      .select('role')
+      .eq('user_id', user.id)
+      .maybeSingle();
+
+    if (error) throw error;
+    if (!data || !['owner', 'admin'].includes(data.role)) {
+      hide('loginPanel');
+      hide('adminPanel');
+      show('deniedPanel');
+      show('signOutBtn');
+      return;
+    }
+
+    hide('loginPanel');
+    hide('deniedPanel');
+    show('adminPanel');
+    show('signOutBtn');
+    $('signedInAs').textContent = user.email || user.id;
+    $('roleBadge').textContent = data.role;
+    status('searchStatus', 'You are signed in. Search for a player by username.');
+    await loadCatalog();
+    populateRefundUnlockCosmetics();
+    await loadForcedShopItems();
+    await loadAnnouncementHistory();
+    await loadBannedList();
+  }
+
+  let refundUnlockMatches = [];
+  $('refundUnlockSearchForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const query=$('refundUnlockSearch').value.trim();
+    if(!query){status('refundUnlockPlayerStatus','Enter a username to search.',true);return;}
+    status('refundUnlockPlayerStatus','Searching player accounts…');
+    try{
+      const {data,error}=await sb.rpc('hitta_admin_search_players',{p_search:query});
+      if(error)throw error;
+      refundUnlockMatches=data||[];
+      const select=$('refundUnlockPlayer');select.replaceChildren();
+      if(!refundUnlockMatches.length){select.add(new Option('No matching players',''));status('refundUnlockPlayerStatus','No matching players found.',true);return;}
+      select.add(new Option('Select a player…',''));
+      refundUnlockMatches.forEach(p=>select.add(new Option(`${p.username||'Player'} · ${p.user_id}`,p.user_id)));
+      status('refundUnlockPlayerStatus',`${refundUnlockMatches.length} matching account(s) found. Select the correct player.`);
+    }catch(error){status('refundUnlockPlayerStatus',error.message||'Player search failed.',true);}
+  });
+  function populateRefundUnlockCosmetics(){
+    const select=$('refundUnlockCosmetic'), query=$('refundUnlockCosmeticSearch').value.trim().toLowerCase(), previous=select.value;
+    select.replaceChildren();select.add(new Option('Select a cosmetic…',''));
+    const matches=catalogItems.filter(item=>[item.name,item.id,item.type,item.rarity,item.description].some(value=>String(value||'').toLowerCase().includes(query)));
+    matches.forEach(item=>select.add(new Option(`${item.name} · ${item.type} · ${item.rarity||''}`,`${item.type}:${item.id}`)));
+    if(previous&&matches.some(item=>`${item.type}:${item.id}`===previous))select.value=previous;
+  }
+  $('refundUnlockCosmeticSearch').addEventListener('input',populateRefundUnlockCosmetics);
+  $('refundUnlockBtn').addEventListener('click',async()=>{
+    const userId=$('refundUnlockPlayer').value, key=$('refundUnlockCosmetic').value;
+    if(!userId||!key){status('refundUnlockStatus','Select both a player and a cosmetic.',true);return;}
+    const [type,...rest]=key.split(':'),id=rest.join(':');
+    if(!(await immersiveConfirm('Restore refund eligibility for this player and cosmetic? This does not grant coins or issue a refund. The next qualifying purchase may be refunded once within 24 hours.')))return;
+    const button=$('refundUnlockBtn');button.disabled=true;status('refundUnlockStatus','Updating refund eligibility…');
+    try{const {data,error}=await sb.rpc('hitta_admin_restore_refund_eligibility',{p_target_user_id:userId,p_cosmetic_type:type,p_cosmetic_id:id});if(error)throw error;status('refundUnlockStatus','Refund eligibility restored. The player must make a new qualifying purchase; no coins were granted.');}
+    catch(error){status('refundUnlockStatus',error.message||'Could not restore refund eligibility.',true);}
+    finally{button.disabled=false;}
+  });
+
+  async function loadAnnouncementHistory(){
+    const host=$('announcementHistory'); if(!host)return; host.replaceChildren();
+    try{const {data,error}=await sb.rpc('hitta_admin_list_announcements');if(error)throw error;
+      if(!Array.isArray(data)||!data.length){host.innerHTML='<div class="empty">No announcements have been sent yet.</div>';return;}
+      data.forEach(a=>{const row=document.createElement('article');row.className='player';const title=document.createElement('div');title.className='username';title.textContent=a.title||'Announcement';const meta=document.createElement('div');meta.className='muted';meta.textContent=new Date(a.created_at).toLocaleString()+' · '+Number(a.recipient_count||0).toLocaleString()+' recipients';const del=document.createElement('button');del.className='danger';del.textContent='Remove announcement';del.addEventListener('click',async()=>{if(!(await immersiveConfirm('Remove this announcement from every player notification inbox?')))return;del.disabled=true;try{const {error}=await sb.rpc('hitta_admin_delete_announcement',{p_announcement_id:a.id});if(error)throw error;await loadAnnouncementHistory();status('broadcastStatus','Announcement removed from player inboxes.');}catch(e){status('broadcastStatus',e.message,true);del.disabled=false;}});row.append(title,meta,del);host.append(row);});
+    }catch(e){host.innerHTML='<div class="empty">Could not load announcement history.</div>';status('broadcastStatus',e.message||'Could not load announcement history.',true);}
+  }
+  $('broadcastForm').addEventListener('submit', async (event) => {
+    event.preventDefault();const title=$('broadcastTitle').value.trim(),message=$('broadcastMessage').value.trim(),coins=Number($('broadcastCoins').value),file=$('broadcastImage').files[0];
+    if(!title||!message){status('broadcastStatus','Enter both a title and a message.',true);return;}
+    if(!Number.isSafeInteger(coins)||coins<0||coins>1000000){status('broadcastStatus','Coin grant must be a whole number from 0 to 1,000,000.',true);return;}
+    if(file&&(file.size>4*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))){status('broadcastStatus','Use a PNG, JPG, or WebP image no larger than 4 MB.',true);return;}
+    if(!(await immersiveConfirm(`Send this announcement to every player?${coins>0?'\n\nThis will also grant '+coins.toLocaleString()+' coins to EACH account.':''}`)))return;
+    $('broadcastSendBtn').disabled=true;status('broadcastStatus','Sending announcement and applying compensation…');
+    try{let imageUrl=null;if(file){const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path='announcements/'+crypto.randomUUID()+'.'+ext;const {error:upErr}=await sb.storage.from('hitta-cosmetics').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});if(upErr)throw upErr;imageUrl=sb.storage.from('hitta-cosmetics').getPublicUrl(path).data.publicUrl;}
+      const {data,error}=await sb.rpc('hitta_admin_broadcast_announcement',{p_title:title,p_message:message,p_coin_grant:coins,p_image_url:imageUrl});if(error)throw error;
+      status('broadcastStatus',`Sent to ${Number(data?.accounts_notified||0).toLocaleString()} accounts. ${Number(data?.accounts_credited||0).toLocaleString()} accounts received ${coins.toLocaleString()} coins each.`);$('broadcastForm').reset();$('broadcastCoins').value='0';await loadAnnouncementHistory();
+    }catch(error){status('broadcastStatus',error.message||'Could not send announcement.',true);}finally{$('broadcastSendBtn').disabled=false;}
+  });
+  loadAnnouncementHistory();
+
+  // ---- Direct notifications to specific accounts ----
+  const dmRecipients = new Map(); // user_id -> username
+  function renderDmRecipients(){
+    // Keep the search-result Add buttons in sync with the recipient list.
+    document.querySelectorAll('#dmSearchResults button[data-dm-id]').forEach(b=>{const on=dmRecipients.has(b.dataset.dmId);b.textContent=on?'Added':'Add';b.disabled=on;});
+    $('dmClearBtn').disabled=!dmRecipients.size;
+    const host=$('dmRecipients'); host.replaceChildren();
+    if(!dmRecipients.size){const s=document.createElement('span');s.className='muted';s.textContent='No players selected yet.';host.append(s);return;}
+    dmRecipients.forEach((name,id)=>{
+      const chip=document.createElement('span');chip.className='stat';chip.style.cssText='display:inline-flex;align-items:center;gap:6px';
+      const label=document.createElement('span');label.textContent=name||id;label.title=id;
+      const x=document.createElement('button');x.type='button';x.className='secondary';x.textContent='✕';x.title='Remove';x.style.cssText='padding:1px 7px;font-size:11px';
+      x.addEventListener('click',()=>{dmRecipients.delete(id);renderDmRecipients();});
+      chip.append(label,x);host.append(chip);
+    });
+  }
+  window.hittaAddDmRecipient=(id,name)=>{
+    if(!id)return;dmRecipients.set(id,name||'Player');renderDmRecipients();
+    status('dmStatus',`${name||'Player'} added as a recipient.`);
+    $('directNotifyManager').scrollIntoView({behavior:'smooth',block:'start'});
+  };
+  $('dmSearchForm').addEventListener('submit',async e=>{
+    e.preventDefault();const q=$('dmSearch').value.trim();
+    if(!q){status('dmSearchStatus','Enter a username to search.',true);return;}
+    status('dmSearchStatus','Searching…');const host=$('dmSearchResults');host.replaceChildren();
+    try{const {data,error}=await sb.rpc('hitta_admin_search_players',{p_search:q});if(error)throw error;
+      if(!data||!data.length){status('dmSearchStatus','No matching players found.',true);return;}
+      data.forEach(p=>{const row=document.createElement('div');row.className='player';const head=document.createElement('div');head.className='player-head';
+        const info=document.createElement('div');const n=document.createElement('div');n.className='username';n.textContent=p.username||'Player';
+        const m=document.createElement('div');m.className='muted';m.textContent=p.user_id;info.append(n,m);
+        const add=document.createElement('button');add.type='button';add.dataset.dmId=p.user_id;add.textContent=dmRecipients.has(p.user_id)?'Added':'Add';add.disabled=dmRecipients.has(p.user_id);
+        add.addEventListener('click',()=>{dmRecipients.set(p.user_id,p.username||'Player');renderDmRecipients();add.textContent='Added';add.disabled=true;});
+        head.append(info,add);row.append(head);host.append(row);});
+      status('dmSearchStatus',`${data.length} player(s) found. Click Add to include them.`);
+    }catch(err){status('dmSearchStatus',err.message||'Player search failed.',true);}
+  });
+  $('dmClearBtn').addEventListener('click',()=>{
+    const n=dmRecipients.size;
+    dmRecipients.clear();renderDmRecipients();
+    status('dmStatus',n?`Cleared ${n} recipient(s).`:'There were no recipients to clear.');
+  });
+  renderDmRecipients();
+  $('dmForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const ids=[...dmRecipients.keys()],title=$('dmTitle').value.trim(),message=$('dmMessage').value.trim(),coins=Number($('dmCoins').value),file=$('dmImage').files[0];
+    if(!ids.length){status('dmStatus','Add at least one player first.',true);return;}
+    if(!title||!message){status('dmStatus','Enter both a title and a message.',true);return;}
+    if(!Number.isSafeInteger(coins)||coins<0||coins>1000000){status('dmStatus','Coins must be a whole number from 0 to 1,000,000.',true);return;}
+    if(file&&(file.size>4*1024*1024||!['image/png','image/jpeg','image/webp'].includes(file.type))){status('dmStatus','Use a PNG, JPG, or WebP image no larger than 4 MB.',true);return;}
+    const names=[...dmRecipients.values()];
+    const who=names.length<=5?names.join(', '):names.slice(0,5).join(', ')+` and ${names.length-5} more`;
+    if(!(await immersiveConfirm(`Send "${title}" to ${ids.length} player(s): ${who}?${coins>0?`\n\nEach of them will also receive ${coins.toLocaleString()} coins.`:''}`)))return;
+    $('dmSendBtn').disabled=true;status('dmStatus','Sending notification…');
+    try{let imageUrl=null;
+      if(file){const ext=file.type==='image/png'?'png':file.type==='image/webp'?'webp':'jpg';const path='announcements/'+crypto.randomUUID()+'.'+ext;
+        const {error:upErr}=await sb.storage.from('hitta-cosmetics').upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});if(upErr)throw upErr;
+        imageUrl=sb.storage.from('hitta-cosmetics').getPublicUrl(path).data.publicUrl;}
+      const {data,error}=await sb.rpc('hitta_admin_send_notification',{p_target_user_ids:ids,p_title:title,p_message:message,p_coin_grant:coins,p_image_url:imageUrl});
+      if(error)throw error;
+      const sent=Number(data?.accounts_notified??ids.length);
+      status('dmStatus',`Sent to ${sent} player(s).${coins>0?` Each received ${coins.toLocaleString()} coins.`:''}`);
+      $('dmForm').reset();$('dmCoins').value='0';dmRecipients.clear();renderDmRecipients();
+    }catch(err){status('dmStatus',err.message||'Could not send notification.',true);}
+    finally{$('dmSendBtn').disabled=false;}
+  });
+
+
+  async function initialize() {
+    status('loginStatus', 'Checking sign-in…');
+    try {
+      const { data, error } = await sb.auth.getSession();
+      if (error) throw error;
+      if (!data.session) {
+        show('loginPanel');
+        hide('adminPanel');
+        hide('deniedPanel');
+        hide('signOutBtn');
+        status('loginStatus', 'Sign in with your authorized Google account.');
+        return;
+      }
+      await enterAdmin(data.session.user);
+    } catch (error) {
+      status('loginStatus', error.message || 'Could not verify your session.', true);
+    }
+  }
+
+  $('googleBtn').addEventListener('click', async () => {
+    status('loginStatus', 'Opening Google sign-in…');
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: REDIRECT_URL }
+    });
+    if (error) status('loginStatus', error.message, true);
+  });
+
+  $('searchForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const query = $('searchInput').value.trim();
+    lastSearch = query;
+    $('searchBtn').disabled = true;
+    $('results').replaceChildren();
+    status('searchStatus', 'Searching…');
+    try {
+      await refreshSearch();
+    } catch (error) {
+      status('searchStatus', error.message || 'Player search failed.', true);
+    } finally {
+      $('searchBtn').disabled = false;
+    }
+  });
+  $('cancelSearchBtn').addEventListener('click', () => {
+    $('searchInput').value = '';
+    lastSearch = '';
+    $('results').replaceChildren();
+    status('searchStatus', 'Player search cleared.');
+    $('searchInput').focus();
+  });
+
+  async function signOut() {
+    const { error } = await sb.auth.signOut();
+    if (error) {
+      status('deniedStatus', error.message, true);
+      return;
+    }
+    $('results').replaceChildren();
+    hide('adminPanel');
+    hide('deniedPanel');
+    hide('signOutBtn');
+    show('loginPanel');
+    status('loginStatus', 'You have signed out.');
+  }
+  $('refreshCatalogBtn').addEventListener('click', loadCatalog);
+  $('signOutBtn').addEventListener('click', signOut);
+  $('deniedSignOut').addEventListener('click', signOut);
+
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN' && session?.user) {
+      setTimeout(() => enterAdmin(session.user).catch(error => {
+        status('loginStatus', error.message || 'Could not verify administrator access.', true);
+      }), 0);
+    }
+    if (event === 'SIGNED_OUT') {
+      hide('adminPanel');
+      hide('deniedPanel');
+      hide('signOutBtn');
+      show('loginPanel');
+    }
+  });
+
+  setInterval(()=>{ if(document.visibilityState!=='visible') return; [...liveClanUpdaters.values()].slice(0,10).forEach(fn=>fn()); }, 6000);
+  
+  initialize();
+})();
+  </script>
+  <style id="immersive-dialog-styles">
+   .immersive-dialog-backdrop{position:fixed;inset:0;z-index:999999;background:rgba(3,7,15,.78);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:18px;box-sizing:border-box}.immersive-dialog-backdrop.open{display:flex}.immersive-dialog{width:min(460px,100%);background:#171e2b;color:#f7f9fc;border:1px solid #46536b;border-radius:18px;padding:22px;box-shadow:0 24px 90px #000b;font:inherit}.immersive-dialog h2{font-size:20px;margin:0 0 10px}.immersive-dialog p{white-space:pre-wrap;color:#c3ccda;line-height:1.5;margin:0 0 16px}.immersive-dialog input{box-sizing:border-box;width:100%;padding:12px;border-radius:9px;border:1px solid #52617a;background:#0d1420;color:white;font:inherit;margin:0 0 16px}.immersive-dialog-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}.immersive-dialog-actions button{border:0;border-radius:9px;padding:11px 16px;font-weight:700;cursor:pointer;background:#39465c;color:#fff}.immersive-dialog-actions button.primary{background:#397ff0}.immersive-dialog-actions button.danger{background:#a52828}
+  </style>
+  <div aria-hidden="true" class="immersive-dialog-backdrop" id="immersiveDialog">
+   <section aria-labelledby="immersiveDialogTitle" aria-modal="true" class="immersive-dialog" role="dialog">
+    <h2 id="immersiveDialogTitle">
+     Confirm
+    </h2>
+    <p id="immersiveDialogMessage">
+    </p>
+    <input autocomplete="off" id="immersiveDialogInput" style="display:none"/>
+    <div class="immersive-dialog-actions">
+     <button id="immersiveDialogCancel" type="button">
+      Cancel
+     </button>
+     <button class="primary" id="immersiveDialogOK" type="button">
+      Continue
+     </button>
+    </div>
+   </section>
+  </div>
+  <script id="immersive-dialog-controller">
+   (()=>{const root=document.getElementById('immersiveDialog');if(!root)return;const title=document.getElementById('immersiveDialogTitle'),message=document.getElementById('immersiveDialogMessage'),input=document.getElementById('immersiveDialogInput'),cancel=document.getElementById('immersiveDialogCancel'),ok=document.getElementById('immersiveDialogOK');let finish=null;function ask(kind,text,initial=''){return new Promise(resolve=>{finish=resolve;title.textContent=kind==='prompt'?'Enter a value':kind==='alert'?'Notice':'Confirm action';message.textContent=String(text??'');input.style.display=kind==='prompt'?'block':'none';input.value=kind==='prompt'?String(initial??''):'';cancel.style.display=kind==='alert'?'none':'';ok.textContent=kind==='alert'?'OK':kind==='prompt'?'Save':'Continue';root.classList.add('open');root.setAttribute('aria-hidden','false');if(kind==='prompt')input.focus();else ok.focus();});}function close(value){if(!finish)return;const f=finish;finish=null;root.classList.remove('open');root.setAttribute('aria-hidden','true');f(value);}cancel.addEventListener('click',()=>close(false));ok.addEventListener('click',()=>close(input.style.display==='none'?true:input.value));input.addEventListener('keydown',e=>{if(e.key==='Enter')close(input.value);if(e.key==='Escape')close(null)});root.addEventListener('click',e=>{if(e.target===root)close(false)});window.immersiveConfirm=t=>ask('confirm',t);window.immersivePrompt=(t,v='')=>ask('prompt',t,v);window.immersiveAlert=t=>ask('alert',t);})();
+  </script>
+ </body>
+</html>
